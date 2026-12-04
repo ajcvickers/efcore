@@ -209,9 +209,17 @@ public static class SqlServerTestContainer
         return connectionString;
     }
 
+    /// <summary>
+    ///     Testcontainers leaves the configuration null when it finds no Docker endpoint (as on Linux with no daemon
+    ///     running); report that as Docker being unavailable rather than failing with a NullReferenceException.
+    /// </summary>
+    public static IDockerEndpointAuthenticationConfiguration GetDockerEndpoint(
+        IDockerEndpointAuthenticationConfiguration? configured)
+        => configured ?? throw new DockerUnavailableException("No Docker endpoint was found.");
+
     private static async Task<ContainerListResponse?> FindContainerAsync(string name)
     {
-        using var client = TestcontainersSettings.OS.DockerEndpointAuthConfig
+        using var client = GetDockerEndpoint(TestcontainersSettings.OS.DockerEndpointAuthConfig)
             .GetDockerClientBuilder(ResourceReaper.DefaultSessionId)
             .Build();
 

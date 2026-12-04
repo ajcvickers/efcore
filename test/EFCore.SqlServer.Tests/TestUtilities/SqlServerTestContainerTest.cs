@@ -3,6 +3,7 @@
 
 using System.Net;
 using Docker.DotNet;
+using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 
 // ReSharper disable InconsistentNaming
@@ -75,6 +76,11 @@ public class SqlServerTestContainerTest
         Assert.False(SqlServerTestContainer.ShouldRetryStart(NameTaken(), 1));
         Assert.False(SqlServerTestContainer.ShouldRetryStart(new TimeoutException(), 1));
     }
+
+    // Testcontainers reports "no Docker endpoint found" (as on Linux with no daemon) as a null configuration.
+    [Fact]
+    public void No_Docker_endpoint_is_reported_as_Docker_unavailable()
+        => Assert.Throws<DockerUnavailableException>(() => SqlServerTestContainer.GetDockerEndpoint(null));
 
     private static Exception NameTaken()
         => new InvalidOperationException(
