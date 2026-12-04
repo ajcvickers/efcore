@@ -6,9 +6,20 @@ The following instructions are for current **main** branch only.
 
 EF Core does not generally need any prerequisites installed to build the code. However, running tests requires certain local databases to be available:
 
-* The SQL Server tests require a local SQL Server installation. This can be:
-  * SQL Server LocalDb, usually obtained by installing the latest [Visual Studio](https://visualstudio.microsoft.com/downloads/) public preview with the "ASP.NET and web development" workload selected.
-  * SQL Server [Express or Developer Edition](https://www.microsoft.com/sql-server/sql-server-downloads), on Windows or [Linux](https://learn.microsoft.com/sql/linux/sql-server-linux-setup). When not using LocalDb, make sure to set the environment variable `Test__SqlServer__DefaultConnection` to the connection string that EF Core tests should use.
+* The SQL Server tests run against a SQL Server container by default, so they require [Docker](https://docs.docker.com/get-started/get-docker/) to be installed and running.
+  * The first run creates a container named `efcore-sqlserver-default` from `mcr.microsoft.com/mssql/server:2025-latest`, with a Docker volume of the same name that holds the test databases. The container is removed when the tests finish. The volume is kept, so later runs reuse the databases and start faster. To start again from empty databases, run `docker volume rm efcore-sqlserver-default`.
+  * The container image doesn't include full-text search; the tests that need it are skipped.
+  * To use an existing SQL Server instead, set the environment variable `Test__SqlServer__DefaultConnection` to the connection string that EF Core tests should use. This can be SQL Server [Express or Developer Edition](https://www.microsoft.com/sql-server/sql-server-downloads), on Windows or [Linux](https://learn.microsoft.com/sql/linux/sql-server-linux-setup), or SQL Server LocalDb, which is installed with [Visual Studio](https://visualstudio.microsoft.com/downloads/)'s "ASP.NET and web development" workload. For LocalDb, use `Data Source=(localdb)\MSSQLLocalDB;Database=master;Integrated Security=True;Connect Timeout=60;ConnectRetryCount=0`.
+  * To run tests from several clones (or AI agents) on one machine at the same time without them interfering, give each its own server by setting `Test__SqlServer__UseContainer` to a different name in each, for example the clone's folder name. Each name gets its own container and volume, `efcore-sqlserver-<name>`. If a run finds its server already in use by another test run, it uses a temporary container instead.
+  * `test.cmd`/`test.sh` run several SQL Server test projects at once. On their own, the first project starts the server and every other project starts its own temporary container, each needing about 2 GB of memory. To share one server across the whole run, start the container yourself first, and remove it afterwards (with `Test__SqlServer__UseContainer` set, use `efcore-sqlserver-<name>` instead of `efcore-sqlserver-default`):
+
+    ```console
+    docker run -d --name efcore-sqlserver-default -v efcore-sqlserver-default:/var/opt/mssql -p 127.0.0.1::1433 --label efcore.sqlserver.owner=external -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=yourStrong(!)Password" mcr.microsoft.com/mssql/server:2025-latest
+    test.cmd
+    docker rm -f efcore-sqlserver-default
+    ```
+
+    In bash, quote the password with single quotes instead: `-e 'MSSQL_SA_PASSWORD=yourStrong(!)Password'`. The tests use this fixed password, which SQL Server stores in the volume the first time it starts.
 * The Cosmos tests require that the [Azure Cosmos Emulator](https://docs.microsoft.com/azure/cosmos-db/local-emulator-release-notes) is installed. Use the default installation options. Make sure to start the emulator each time you restart your machine.
   * The Cosmos tests are optional and will be skipped if the emulator is not available. If you are not making Cosmos changes, then you may choose to skip installing the emulator and let the continuous integration system handle Cosmos testing.
   * Tip: Turn off "Rate Limiting" in the emulator to make the Cosmos tests run faster.<br>
