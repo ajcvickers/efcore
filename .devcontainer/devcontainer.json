@@ -15,7 +15,8 @@
         }
     },
     "remoteEnv": {
-        "PATH": "${containerWorkspaceFolder}/.dotnet:${containerEnv:PATH}"
+        "PATH": "${containerWorkspaceFolder}/.dotnet:${containerEnv:PATH}",
+        "Test__SqlServer__DefaultConnection": "Data Source="
     },
     "onCreateCommand": "${containerWorkspaceFolder}/restore.sh"
 }

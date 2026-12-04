@@ -4,6 +4,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using Docker.DotNet;
 using Docker.DotNet.Models;
 using DotNet.Testcontainers.Builders;
@@ -21,14 +22,15 @@ namespace Microsoft.EntityFrameworkCore.TestUtilities;
 /// <remarks>
 ///     <list type="bullet">
 ///         <item>
-///             If the slot's container was started outside the tests (for example to share one server across a parallel
-///             test run), tests attach to it and never stop it.
+///             If the slot's container was started by hand (no owner process; for example to share one server across a
+///             parallel test run), tests attach to it and never stop it.
 ///         </item>
 ///         <item>
 ///             Otherwise this process creates it and removes it at exit; the volume is kept.
 ///         </item>
 ///         <item>
-///             If another live test process owns the slot, this process uses a throwaway container instead.
+///             If another live process owns the slot (another test process, or a script running tests against it), this
+///             process uses a throwaway container instead.
 ///         </item>
 ///         <item>
 ///             A slot container whose owner is gone is never removed automatically: the error says how to remove it.
@@ -46,6 +48,7 @@ public static class SqlServerTestContainer
     public const string OwnerLabel = "efcore.sqlserver.owner";
     public const string PidLabel = "efcore.sqlserver.pid";
     public const string StartedLabel = "efcore.sqlserver.started";
+    public const string HostLabel = "efcore.sqlserver.host";
 
     private const int SqlServerPort = 1433;
     private const int StartAttempts = 5;
@@ -63,12 +66,7 @@ public static class SqlServerTestContainer
         }
         catch (Exception exception) when (IsDockerUnavailable(exception))
         {
-            throw new InvalidOperationException(
-                "SQL Server tests use a Docker container by default, but Docker isn't available. Start Docker, or point "
-                + "the tests at an existing server by setting 'Test__SqlServer__DefaultConnection'; for LocalDB use:"
-                + Environment.NewLine
-                + "Test__SqlServer__DefaultConnection=" + SqlServerTestServerSelection.LocalDbConnectionString,
-                exception);
+            throw new InvalidOperationException(GetDockerUnavailableMessage(OperatingSystem.IsWindows()), exception);
         }
     }
 
@@ -83,7 +81,7 @@ public static class SqlServerTestContainer
                 ?? await StartThrowawayContainerAsync().ConfigureAwait(false);
         }
 
-        switch (ClassifyExisting(existing.State, existing.Labels, IsOwnerAlive(existing.Labels)))
+        switch (ClassifyExisting(existing.State, existing.Labels, CurrentHost, IsOwnerAlive(existing.Labels)))
         {
             case ExistingContainerUse.Stale:
                 throw new InvalidOperationException(
@@ -94,31 +92,12 @@ public static class SqlServerTestContainer
                 return await StartThrowawayContainerAsync().ConfigureAwait(false);
         }
 
-        // The owner may have only just created it: wait for it to run and publish its port.
-        var deadline = DateTime.UtcNow + ReadinessTimeout;
-        ushort? port;
-        while ((port = existing?.Ports.FirstOrDefault(p => p.PrivatePort == SqlServerPort && p.PublicPort != null)?.PublicPort)
-               == null)
-        {
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new InvalidOperationException(
-                    $"The SQL Server test container '{name}' didn't start publishing port {SqlServerPort} within {ReadinessTimeout}.");
-            }
+        var port = existing.Ports.FirstOrDefault(p => p.PrivatePort == SqlServerPort && p.PublicPort != null)?.PublicPort
+            ?? throw new InvalidOperationException(
+                $"The SQL Server test container '{name}' doesn't publish port {SqlServerPort}. Start it with "
+                + $"'-p 127.0.0.1::{SqlServerPort}'.");
 
-            await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
-            existing = await FindContainerAsync(name).ConfigureAwait(false);
-        }
-
-        var connectionString = new SqlConnectionStringBuilder
-        {
-            DataSource = $"{GetDockerHostName()},{port}",
-            InitialCatalog = "master",
-            UserID = "sa",
-            Password = Password,
-            TrustServerCertificate = true,
-            Encrypt = false
-        }.ToString();
+        var connectionString = CreateConnectionString(GetDockerHostName(), port);
 
         await WaitUntilReadyAsync(connectionString).ConfigureAwait(false);
         return connectionString;
@@ -140,6 +119,8 @@ public static class SqlServerTestContainer
                     .WithLabel(OwnerLabel, "process")
                     .WithLabel(PidLabel, Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
                     .WithLabel(StartedLabel, GetStartTime(Process.GetCurrentProcess()))
+                    .WithLabel(HostLabel, CurrentHost)
+                    .WithCreateParameterModifier(BindPortsToLoopbackIfLocal)
                     .Build()).ConfigureAwait(false);
         }
         catch (Exception exception) when (IsNameConflict(exception))
@@ -152,7 +133,10 @@ public static class SqlServerTestContainer
 
     private static async Task<string> StartThrowawayContainerAsync()
         => await CompleteStartAsync(
-                await StartAsync(() => new MsSqlBuilder(Image).Build()).ConfigureAwait(false))
+                await StartAsync(
+                    () => new MsSqlBuilder(Image)
+                        .WithCreateParameterModifier(BindPortsToLoopbackIfLocal)
+                        .Build()).ConfigureAwait(false))
             .ConfigureAwait(false);
 
     /// <summary>
@@ -199,14 +183,66 @@ public static class SqlServerTestContainer
     {
         AppDomain.CurrentDomain.ProcessExit += (_, _) => DisposeQuietlyAsync(container).GetAwaiter().GetResult();
 
-        var connectionString = new SqlConnectionStringBuilder(container.GetConnectionString())
-        {
-            TrustServerCertificate = true,
-            Encrypt = false
-        }.ToString();
+        var connectionString = CreateConnectionString(container.Hostname, container.GetMappedPublicPort(SqlServerPort));
 
         await WaitUntilReadyAsync(connectionString).ConfigureAwait(false);
         return connectionString;
+    }
+
+    /// <summary>
+    ///     The connection string for a container's <c>master</c> database, with the same timeout and retry settings as
+    ///     the repo's other SQL Server test connection strings.
+    /// </summary>
+    public static string CreateConnectionString(string host, int port)
+        => new SqlConnectionStringBuilder
+        {
+            DataSource = $"{host},{port}",
+            InitialCatalog = "master",
+            UserID = "sa",
+            Password = Password,
+            TrustServerCertificate = true,
+            Encrypt = false,
+            ConnectTimeout = 60,
+            ConnectRetryCount = 0
+        }.ToString();
+
+    /// <summary>
+    ///     Publishes the container's ports on the loopback interface only: the SA password is fixed and public, and the
+    ///     databases persist.
+    /// </summary>
+    public static void BindPortsToLoopback(CreateContainerParameters parameters)
+    {
+        foreach (var binding in parameters.HostConfig?.PortBindings?.Values.SelectMany(b => b) ?? [])
+        {
+            binding.HostIP = "127.0.0.1";
+        }
+    }
+
+    // With a remote Docker host (tcp), the ports must stay reachable from this machine.
+    private static void BindPortsToLoopbackIfLocal(CreateContainerParameters parameters)
+    {
+        if (TestcontainersSettings.OS.DockerEndpointAuthConfig?.Endpoint is { Scheme: "npipe" or "unix" })
+        {
+            BindPortsToLoopback(parameters);
+        }
+    }
+
+    public static string GetDockerUnavailableMessage(bool isWindows)
+    {
+        var localDb = ". ";
+        if (isWindows)
+        {
+            localDb = "; for LocalDB use:" + Environment.NewLine
+                + "Test__SqlServer__DefaultConnection=" + SqlServerTestServerSelection.LocalDbConnectionString
+                + Environment.NewLine;
+        }
+
+        return "SQL Server tests use a Docker container by default, but Docker isn't available. Start Docker, or point the "
+            + "tests at an existing server by setting 'Test__SqlServer__DefaultConnection'"
+            + localDb
+            + "To skip the SQL Server tests instead, use:"
+            + Environment.NewLine
+            + "Test__SqlServer__DefaultConnection=Data Source=";
     }
 
     /// <summary>
@@ -238,24 +274,45 @@ public static class SqlServerTestContainer
 
     // SQL Server can refuse logins for a while after the container reports it's ready, for example while it upgrades
     // the master database on a volume created by an older image.
+    /// <summary>
+    ///     Returns 1 once SQL Server has finished recovering every database after starting. Until then, <c>master</c>
+    ///     accepts logins but the databases kept in the volume can't be opened, and EF reports them as not existing (error
+    ///     4060), so tests would try to create databases that exist.
+    /// </summary>
+    public const string RecoveryCompleteQuery =
+        """
+        DECLARE @log TABLE (LogDate datetime, ProcessInfo nvarchar(64), Text nvarchar(max));
+        INSERT @log EXEC sys.sp_readerrorlog 0, 1, N'Recovery is complete';
+        SELECT CASE WHEN EXISTS (SELECT * FROM @log) THEN 1 ELSE 0 END;
+        """;
+
+    // A real login, not the log line: SQL Server can refuse logins after "ready", e.g. while upgrading master. Then wait
+    // for the databases in the volume to be recovered; one that takes longer than that only affects its own tests.
     private static async Task WaitUntilReadyAsync(string connectionString)
     {
         var probe = new SqlConnectionStringBuilder(connectionString) { Pooling = false, ConnectTimeout = 5 }.ToString();
         var deadline = DateTime.UtcNow + ReadinessTimeout;
+        DateTime? recoveryDeadline = null;
         while (true)
         {
             try
             {
                 await using var connection = new SqlConnection(probe);
                 await connection.OpenAsync().ConfigureAwait(false);
-                await using var command = new SqlCommand("SELECT 1", connection);
-                await command.ExecuteScalarAsync().ConfigureAwait(false);
-                return;
+                await using var command = new SqlCommand(RecoveryCompleteQuery, connection);
+                var recovered = (int)(await command.ExecuteScalarAsync().ConfigureAwait(false))! == 1;
+
+                recoveryDeadline ??= DateTime.UtcNow + ReadinessTimeout;
+                if (recovered || DateTime.UtcNow >= recoveryDeadline)
+                {
+                    return;
+                }
             }
             catch (SqlException) when (DateTime.UtcNow < deadline)
             {
-                await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
             }
+
+            await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
         }
     }
 
@@ -272,28 +329,80 @@ public static class SqlServerTestContainer
     }
 
     /// <summary>
-    ///     Decides how to use a slot container that already exists. A live owner's container may be in any state while it
-    ///     starts (or restarts after a failed start), so only a dead owner makes it stale; a container without an owner
-    ///     process (started by hand) is usable only while it runs.
+    ///     Decides how to use a slot container that already exists.
+    ///     <list type="bullet">
+    ///         <item>
+    ///             No owner process (started by hand to share one server): attach while it runs, otherwise it's stale.
+    ///         </item>
+    ///         <item>
+    ///             An owner process on another host (another PID namespace, such as WSL next to Windows): its liveness
+    ///             can't be checked, so use a throwaway container.
+    ///         </item>
+    ///         <item>
+    ///             A live owner process (another test process, or a script that gives its own command the connection
+    ///             string): never share it, use a throwaway container. The container may be in any state while the owner
+    ///             starts it. A dead owner makes it stale.
+    ///         </item>
+    ///     </list>
     /// </summary>
-    public static ExistingContainerUse ClassifyExisting(string state, IDictionary<string, string> labels, bool ownerAlive)
+    public static ExistingContainerUse ClassifyExisting(
+        string state,
+        IDictionary<string, string> labels,
+        string currentHost,
+        bool ownerAlive)
     {
-        if (!ownerAlive)
+        if (!labels.ContainsKey(PidLabel))
         {
-            return ExistingContainerUse.Stale;
+            return state == "running" ? ExistingContainerUse.Attach : ExistingContainerUse.Stale;
         }
 
-        if (labels.TryGetValue(OwnerLabel, out var owner) && owner == "process")
+        if (labels.TryGetValue(HostLabel, out var host) && host != currentHost)
         {
             return ExistingContainerUse.Throwaway;
         }
 
-        return labels.ContainsKey(PidLabel) || state == "running"
-            ? ExistingContainerUse.Attach
-            : ExistingContainerUse.Stale;
+        return ownerAlive ? ExistingContainerUse.Throwaway : ExistingContainerUse.Stale;
     }
 
-    // A container without a pid label was started by hand, so treat it as live.
+    /// <summary>
+    ///     Identifies the process namespace this process runs in, so owner PIDs are only checked where they mean something:
+    ///     the machine name, plus on Linux the PID namespace (WSL distributions and dev containers each have their own).
+    /// </summary>
+    public static string CurrentHost { get; } = GetCurrentHost();
+
+    private static string GetCurrentHost()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return "windows:" + Environment.MachineName;
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            string? pidNamespace = null;
+            try
+            {
+                pidNamespace = new FileInfo("/proc/self/ns/pid").LinkTarget;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            return "linux:" + Environment.MachineName + ":" + pidNamespace;
+        }
+
+        return RuntimeInformation.OSDescription.Split(' ')[0].ToLowerInvariant() + ":" + Environment.MachineName;
+    }
+
+    /// <summary>
+    ///     Whether a process started at <paramref name="actualUtc" /> is the one whose start time was recorded in the label.
+    ///     On Linux, the start time of the same process read from different processes differs by milliseconds, so this
+    ///     allows a second. An unreadable label is taken as a match, so a live run is never reported as stale.
+    /// </summary>
+    public static bool IsSameStart(string label, DateTime actualUtc)
+        => !DateTimeOffset.TryParse(label, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var recorded)
+            || (recorded.UtcDateTime - actualUtc).Duration() < TimeSpan.FromSeconds(1);
+
     private static bool IsOwnerAlive(IDictionary<string, string> labels)
     {
         if (!labels.TryGetValue(PidLabel, out var pidText)
@@ -305,7 +414,8 @@ public static class SqlServerTestContainer
         try
         {
             using var process = Process.GetProcessById(pid);
-            return !labels.TryGetValue(StartedLabel, out var started) || GetStartTime(process) == started;
+            return !labels.TryGetValue(StartedLabel, out var started)
+                || IsSameStart(started, process.StartTime.ToUniversalTime());
         }
         catch (ArgumentException)
         {
