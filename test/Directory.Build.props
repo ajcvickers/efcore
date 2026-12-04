@@ -7,6 +7,8 @@
     <LangVersion>preview</LangVersion>
     <NuGetAudit>false</NuGetAudit>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <!-- Keep in sync with SqlServerTestServerSelection.IsCI in EFCore.SqlServer.FunctionalTests. -->
+    <EFCoreIsCI Condition="'$(TF_BUILD)' != '' OR '$(GITHUB_ACTIONS)' != '' OR '$(PIPELINE_WORKSPACE)' != '' OR '$(HELIX_CORRELATION_PAYLOAD)' != ''">true</EFCoreIsCI>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(IsTestProject)' != 'false'">
