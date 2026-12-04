@@ -17,15 +17,47 @@ public static class SqlServerTestEnvironment
         .Build()
         .GetSection("Test:SqlServer");
 
-    public static string DefaultConnection { get; } = Config["DefaultConnection"]
-        ?? "Data Source=(localdb)\\MSSQLLocalDB;Database=master;Integrated Security=True;Connect Timeout=60;ConnectRetryCount=0";
+    // Static initializers run in textual order: IsCI must come before _server.
+    public static bool IsCI { get; } = SqlServerTestServerSelection.IsCI(Environment.GetEnvironmentVariable);
 
-    private static readonly string _dataSource = new SqlConnectionStringBuilder(DefaultConnection).DataSource;
+    // Choosing the server is cheap and never touches Docker; a container only starts when DefaultConnection is first read.
+    // A configuration error is thrown from DefaultConnection rather than from this type's initializer: an exception while
+    // evaluating [ConditionalAssembly] conditions skips every test silently, while this way every test fails with it.
+    private static readonly SqlServerTestServer? _server = TrySelectServer(out _configurationError);
 
-    public static bool IsConfigured { get; } = !string.IsNullOrEmpty(_dataSource);
+    private static readonly Exception? _configurationError;
 
-    public static bool IsCI { get; } = Environment.GetEnvironmentVariable("PIPELINE_WORKSPACE") != null
-        || Environment.GetEnvironmentVariable("HELIX_CORRELATION_PAYLOAD") != null;
+    private static readonly Lazy<string> _defaultConnection = new(
+        () => _server switch
+        {
+            SqlServerTestServer.ConnectionString connectionString => connectionString.Value,
+            SqlServerTestServer.Container container => SqlServerTestContainer.GetConnectionString(container.Slot),
+            _ => throw new InvalidOperationException(_configurationError!.Message, _configurationError)
+        });
+
+    public static string DefaultConnection
+        => _defaultConnection.Value;
+
+    private static readonly string _dataSource = _server is SqlServerTestServer.ConnectionString configured
+        ? new SqlConnectionStringBuilder(configured.Value).DataSource
+        : "";
+
+    // Misconfigured counts as configured, so the tests run and report the configuration error.
+    public static bool IsConfigured { get; } = _server is not SqlServerTestServer.ConnectionString || !string.IsNullOrEmpty(_dataSource);
+
+    private static SqlServerTestServer? TrySelectServer(out Exception? error)
+    {
+        try
+        {
+            error = null;
+            return SqlServerTestServerSelection.Select(Config["DefaultConnection"], Config["UseContainer"], IsCI);
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
+        {
+            error = exception;
+            return null;
+        }
+    }
 
     private static bool? _isAzureSqlDb;
 
@@ -506,7 +538,12 @@ DROP TABLE [MemoryOptimizedTablesProbe];
     {
         get
         {
-            var defaultConnection = new SqlConnectionStringBuilder(DefaultConnection);
+            if (_server is not SqlServerTestServer.ConnectionString configured)
+            {
+                return false;
+            }
+
+            var defaultConnection = new SqlConnectionStringBuilder(configured.Value);
             return defaultConnection.DataSource.Contains("(localdb)", StringComparison.OrdinalIgnoreCase)
                 || defaultConnection.UserInstance;
         }
