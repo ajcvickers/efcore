@@ -48,6 +48,7 @@ public static class SqlServerTestContainer
     public const string StartedLabel = "efcore.sqlserver.started";
 
     private const int SqlServerPort = 1433;
+    private const int StartAttempts = 5;
     private static readonly TimeSpan ReadinessTimeout = TimeSpan.FromMinutes(2);
 
     /// <summary>
@@ -82,21 +83,32 @@ public static class SqlServerTestContainer
                 ?? await StartThrowawayContainerAsync().ConfigureAwait(false);
         }
 
-        if (existing.State != "running" || !IsOwnerAlive(existing.Labels))
+        switch (ClassifyExisting(existing.State, existing.Labels, IsOwnerAlive(existing.Labels)))
         {
-            throw new InvalidOperationException(
-                $"The SQL Server test container '{name}' was left behind by a run that is no longer active. Remove it with "
-                + $"'docker rm -f {name}' and run the tests again. The data volume '{name}' is kept, so no databases are lost.");
+            case ExistingContainerUse.Stale:
+                throw new InvalidOperationException(
+                    $"The SQL Server test container '{name}' was left behind by a run that is no longer active. Remove it with "
+                    + $"'docker rm -f {name}' and run the tests again. The data volume '{name}' is kept, so no databases are lost.");
+
+            case ExistingContainerUse.Throwaway:
+                return await StartThrowawayContainerAsync().ConfigureAwait(false);
         }
 
-        if (existing.Labels.TryGetValue(OwnerLabel, out var owner) && owner == "process")
+        // The owner may have only just created it: wait for it to run and publish its port.
+        var deadline = DateTime.UtcNow + ReadinessTimeout;
+        ushort? port;
+        while ((port = existing?.Ports.FirstOrDefault(p => p.PrivatePort == SqlServerPort && p.PublicPort != null)?.PublicPort)
+               == null)
         {
-            // Another test process owns the slot and will remove its container when it exits, so don't share it.
-            return await StartThrowawayContainerAsync().ConfigureAwait(false);
-        }
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new InvalidOperationException(
+                    $"The SQL Server test container '{name}' didn't start publishing port {SqlServerPort} within {ReadinessTimeout}.");
+            }
 
-        var port = existing.Ports.FirstOrDefault(p => p.PrivatePort == SqlServerPort && p.PublicPort != null)?.PublicPort
-            ?? throw new InvalidOperationException($"The SQL Server test container '{name}' doesn't publish port {SqlServerPort}.");
+            await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+            existing = await FindContainerAsync(name).ConfigureAwait(false);
+        }
 
         var connectionString = new SqlConnectionStringBuilder
         {
@@ -117,49 +129,70 @@ public static class SqlServerTestContainer
     /// </summary>
     private static async Task<string?> StartSlotContainerAsync(string name)
     {
-        var container = new MsSqlBuilder(Image)
-            .WithName(name)
-            .WithVolumeMount(name, "/var/opt/mssql")
-            .WithPassword(Password)
-            .WithLabel(OwnerLabel, "process")
-            .WithLabel(PidLabel, Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
-            .WithLabel(StartedLabel, GetStartTime(Process.GetCurrentProcess()))
-            .Build();
-
+        MsSqlContainer container;
         try
         {
-            await container.StartAsync().ConfigureAwait(false);
+            container = await StartAsync(
+                () => new MsSqlBuilder(Image)
+                    .WithName(name)
+                    .WithVolumeMount(name, "/var/opt/mssql")
+                    .WithPassword(Password)
+                    .WithLabel(OwnerLabel, "process")
+                    .WithLabel(PidLabel, Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
+                    .WithLabel(StartedLabel, GetStartTime(Process.GetCurrentProcess()))
+                    .Build()).ConfigureAwait(false);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (IsNameConflict(exception))
         {
-            await DisposeQuietlyAsync(container).ConfigureAwait(false);
-
-            if (FindInChain<DockerApiException>(exception) is { StatusCode: HttpStatusCode.Conflict })
-            {
-                return null;
-            }
-
-            throw;
+            return null;
         }
 
         return await CompleteStartAsync(container).ConfigureAwait(false);
     }
 
     private static async Task<string> StartThrowawayContainerAsync()
+        => await CompleteStartAsync(
+                await StartAsync(() => new MsSqlBuilder(Image).Build()).ConfigureAwait(false))
+            .ConfigureAwait(false);
+
+    /// <summary>
+    ///     SQL Server 2025 sometimes crashes while starting when several containers start at once (about 1 in 8 with 8 at
+    ///     once; never seen alone), as when test projects run in parallel. A container that stops while starting is
+    ///     recreated after a random delay, so that the retries don't start together again.
+    /// </summary>
+    public static bool ShouldRetryStart(Exception exception, int attempt)
+        => attempt < StartAttempts && FindInChain<ContainerNotRunningException>(exception) != null;
+
+    /// <summary>
+    ///     Whether creating a container failed because another process already created one with the same name. Docker also
+    ///     reports 409 Conflict when a container stops while starting, so that case is excluded.
+    /// </summary>
+    public static bool IsNameConflict(Exception exception)
+        => FindInChain<DockerApiException>(exception) is { StatusCode: HttpStatusCode.Conflict }
+            && FindInChain<ContainerNotRunningException>(exception) == null;
+
+    private static async Task<MsSqlContainer> StartAsync(Func<MsSqlContainer> create)
     {
-        var container = new MsSqlBuilder(Image).Build();
-
-        try
+        for (var attempt = 1;; attempt++)
         {
-            await container.StartAsync().ConfigureAwait(false);
-        }
-        catch
-        {
-            await DisposeQuietlyAsync(container).ConfigureAwait(false);
-            throw;
-        }
+            var container = create();
+            try
+            {
+                await container.StartAsync().ConfigureAwait(false);
+                return container;
+            }
+            catch (Exception exception)
+            {
+                await DisposeQuietlyAsync(container).ConfigureAwait(false);
 
-        return await CompleteStartAsync(container).ConfigureAwait(false);
+                if (!ShouldRetryStart(exception, attempt))
+                {
+                    throw;
+                }
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(Random.Shared.Next(2, 10) * attempt)).ConfigureAwait(false);
+        }
     }
 
     private static async Task<string> CompleteStartAsync(MsSqlContainer container)
@@ -216,6 +249,40 @@ public static class SqlServerTestContainer
                 await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
             }
         }
+    }
+
+    public enum ExistingContainerUse
+    {
+        /// <summary>Use the container: it was started outside the tests and stays up for the whole run.</summary>
+        Attach,
+
+        /// <summary>Another live test process owns the container and removes it when it exits, so use a throwaway one.</summary>
+        Throwaway,
+
+        /// <summary>Nobody will use or remove the container: report it.</summary>
+        Stale
+    }
+
+    /// <summary>
+    ///     Decides how to use a slot container that already exists. A live owner's container may be in any state while it
+    ///     starts (or restarts after a failed start), so only a dead owner makes it stale; a container without an owner
+    ///     process (started by hand) is usable only while it runs.
+    /// </summary>
+    public static ExistingContainerUse ClassifyExisting(string state, IDictionary<string, string> labels, bool ownerAlive)
+    {
+        if (!ownerAlive)
+        {
+            return ExistingContainerUse.Stale;
+        }
+
+        if (labels.TryGetValue(OwnerLabel, out var owner) && owner == "process")
+        {
+            return ExistingContainerUse.Throwaway;
+        }
+
+        return labels.ContainsKey(PidLabel) || state == "running"
+            ? ExistingContainerUse.Attach
+            : ExistingContainerUse.Stale;
     }
 
     // A container without a pid label was started by hand, so treat it as live.
