@@ -28,6 +28,88 @@ public class SqlExpressionFactory : ISqlExpressionFactory
     /// </summary>
     protected virtual SqlExpressionFactoryDependencies Dependencies { get; }
 
+    #region SPIKE: value converter query facts (throwaway)
+
+    /// <inheritdoc />
+    public virtual SqlExpression? DecodeStoredValue(SqlExpression expression)
+    {
+        if (expression.TypeMapping is not { Converter: { QueryFacts: { } facts } converter } typeMapping)
+        {
+            return null;
+        }
+
+        // The same expression, seen as what is stored.
+        var storedTypeMapping = _typeMappingSource.FindMapping(
+            converter.ProviderClrType, typeMapping.StoreType, unicode: typeMapping.IsUnicode, size: typeMapping.Size);
+        var stored = new ClrTypeChangeExpression(expression, converter.ProviderClrType, storedTypeMapping);
+        var modelClrType = converter.ModelClrType.UnwrapNullableType();
+
+        switch (facts.Format)
+        {
+            case ValueConverterStoredFormat.ValueTable
+                when FindNativeTypeMapping(expression, modelClrType) is { } nativeTypeMapping:
+                return Case(
+                    stored,
+                    facts.ValueTable!.Select(
+                        p => new CaseWhenClause(
+                            Constant(p.Key, converter.ProviderClrType, storedTypeMapping),
+                            Constant(p.Value, modelClrType, nativeTypeMapping))).ToList(),
+                    elseResult: null);
+
+            case ValueConverterStoredFormat.InvariantText
+                when FindNativeTypeMapping(expression, modelClrType) is { } nativeTypeMapping:
+                return DecodeInvariantText(stored, modelClrType, nativeTypeMapping);
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    ///     SPIKE: the type mapping the value would have with no value converter.
+    /// </summary>
+    protected virtual RelationalTypeMapping? FindNativeTypeMapping(SqlExpression expression, Type modelClrType)
+        => _typeMappingSource.FindMapping(modelClrType, Dependencies.Model);
+
+    /// <summary>
+    ///     SPIKE: decodes a stored string holding the invariant text of the model type.
+    /// </summary>
+    protected virtual SqlExpression? DecodeInvariantText(
+        SqlExpression stored,
+        Type modelClrType,
+        RelationalTypeMapping nativeTypeMapping)
+        => Convert(stored, modelClrType, nativeTypeMapping);
+
+    /// <summary>
+    ///     SPIKE: the property behind the first column in the expression that has the expression's type mapping.
+    /// </summary>
+    protected static IProperty? FindConvertedProperty(SqlExpression expression)
+    {
+        var finder = new ConvertedColumnFinder(expression.TypeMapping);
+        finder.Visit(expression);
+        return finder.Property;
+    }
+
+    private sealed class ConvertedColumnFinder(RelationalTypeMapping? typeMapping) : ExpressionVisitor
+    {
+        public IProperty? Property { get; private set; }
+
+        [return: NotNullIfNotNull(nameof(node))]
+        public override Expression? Visit(Expression? node)
+        {
+            if (Property is null
+                && node is ColumnExpression { Column: { } column } columnExpression
+                && Equals(columnExpression.TypeMapping, typeMapping))
+            {
+                Property = column.PropertyMappings.FirstOrDefault()?.Property;
+            }
+
+            return Property is null && node is not ShapedQueryExpression and not SelectExpression ? base.Visit(node) : node;
+        }
+    }
+
+    #endregion
+
     /// <inheritdoc />
     [return: NotNullIfNotNull(nameof(sqlExpression))]
     public virtual SqlExpression? ApplyDefaultTypeMapping(SqlExpression? sqlExpression)

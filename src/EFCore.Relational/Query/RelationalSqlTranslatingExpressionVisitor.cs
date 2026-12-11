@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Microsoft.EntityFrameworkCore.Query.Internal;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
@@ -289,6 +290,244 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         return result;
     }
 
+    #region SPIKE: value converter query facts (throwaway)
+
+    /// <summary>
+    ///     SPIKE: wraps a sort key, so that the key is decoded where the converter's stored form doesn't sort like the value.
+    /// </summary>
+    internal static readonly MethodInfo OrderingKeyMethod
+        = typeof(RelationalSqlTranslatingExpressionVisitor).GetMethod(nameof(OrderingKey), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    /// <summary>
+    ///     SPIKE: wraps a value compared for equality outside a binary expression (the item of Contains).
+    /// </summary>
+    internal static readonly MethodInfo EqualityKeyMethod
+        = typeof(RelationalSqlTranslatingExpressionVisitor).GetMethod(nameof(EqualityKey), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    private static readonly MethodInfo ValueTableMatchesMethod
+        = typeof(RelationalSqlTranslatingExpressionVisitor).GetMethod(
+            nameof(ValueTableMatches), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    private int _valueTableParameterCount;
+
+    internal static T OrderingKey<T>(T value)
+        => throw new UnreachableException();
+
+    internal static T EqualityKey<T>(T value)
+        => throw new UnreachableException();
+
+    private SqlExpression? MakeBinaryWithConverterFacts(ExpressionType operatorType, SqlExpression left, SqlExpression right)
+    {
+        var ordering = operatorType is ExpressionType.LessThan or ExpressionType.LessThanOrEqual or ExpressionType.GreaterThan
+            or ExpressionType.GreaterThanOrEqual;
+        if (ordering || operatorType is ExpressionType.Equal or ExpressionType.NotEqual)
+        {
+            if (ordering
+                && (TryRewriteToValueList(operatorType, left, right)
+                    ?? TryRewriteToValueList(Flip(operatorType), right, left)) is { } valueList)
+            {
+                return valueList;
+            }
+
+            (left, right) = ApplyConverterFacts(left, right, ordering);
+        }
+
+        return _sqlExpressionFactory.MakeBinary(operatorType, left, right, typeMapping: null);
+
+        static ExpressionType Flip(ExpressionType operatorType)
+            => operatorType switch
+            {
+                ExpressionType.LessThan => ExpressionType.GreaterThan,
+                ExpressionType.LessThanOrEqual => ExpressionType.GreaterThanOrEqual,
+                ExpressionType.GreaterThan => ExpressionType.LessThan,
+                _ => ExpressionType.LessThanOrEqual
+            };
+    }
+
+    /// <summary>
+    ///     SPIKE: decodes either side of a comparison where its converter's stored form doesn't work for the comparison, or where the
+    ///     two sides are stored differently.
+    /// </summary>
+    internal (SqlExpression Left, SqlExpression Right) ApplyConverterFacts(SqlExpression left, SqlExpression right, bool ordering)
+    {
+        var decodeLeft = NeedsDecode(left, ordering);
+        var decodeRight = NeedsDecode(right, ordering);
+
+        if (!decodeLeft && !decodeRight)
+        {
+            // One side is stored and the other isn't stored the same way (for example a decoded MAX): compare native values.
+            decodeLeft = CanDecode(left) && right.TypeMapping is not null && !SameStoredForm(left, right);
+            decodeRight = CanDecode(right) && left.TypeMapping is not null && !SameStoredForm(right, left);
+        }
+        else
+        {
+            decodeLeft |= CanDecode(left);
+            decodeRight |= CanDecode(right);
+        }
+
+        return (decodeLeft ? Decode(left) : left, decodeRight ? Decode(right) : right);
+    }
+
+    /// <summary>
+    ///     SPIKE: makes the two sides of a set operation column hold the same kind of value.
+    /// </summary>
+    internal (SqlExpression, SqlExpression) ApplyConverterFactsToSetOperation(SqlExpression column1, SqlExpression column2, bool distinct)
+    {
+        if (column1.TypeMapping is null
+            || column2.TypeMapping is null
+            || (column1.TypeMapping.Converter?.QueryFacts is null && column2.TypeMapping.Converter?.QueryFacts is null))
+        {
+            return (column1, column2);
+        }
+
+        if (StoredClrType(column1) == StoredClrType(column2))
+        {
+            // Same stored form. A deduplicating operation compares the values, so it needs stored equality to be value equality.
+            return distinct && (NeedsDecode(column1, ordering: false) || NeedsDecode(column2, ordering: false))
+                ? (DecodeIfPossible(column1), DecodeIfPossible(column2))
+                : (column1, column2);
+        }
+
+        column1 = DecodeIfPossible(column1);
+        column2 = DecodeIfPossible(column2);
+
+        return StoredClrType(column1) == StoredClrType(column2)
+            ? (column1, column2)
+            : throw new InvalidOperationException(
+                "SPIKE: a set operation combines values that are stored differently and cannot be converted to a common form.");
+
+        SqlExpression DecodeIfPossible(SqlExpression expression)
+            => CanDecode(expression) ? Decode(expression) : expression;
+    }
+
+    /// <summary>
+    ///     SPIKE: decodes a value that is grouped or deduplicated, where stored equality isn't value equality.
+    /// </summary>
+    internal SqlExpression ApplyConverterFactsToEqualityKey(SqlExpression expression)
+        => NeedsDecode(expression, ordering: false) ? Decode(expression) : expression;
+
+    private static bool CanDecode(SqlExpression expression)
+        => expression.TypeMapping?.Converter?.QueryFacts is { Format: not ValueConverterStoredFormat.None };
+
+    private static Type StoredClrType(SqlExpression expression)
+        => (expression.TypeMapping!.Converter?.ProviderClrType ?? expression.TypeMapping.ClrType).UnwrapNullableType();
+
+    private static bool SameStoredForm(SqlExpression decodable, SqlExpression other)
+        => StoredClrType(other) == StoredClrType(decodable);
+
+    // Keys and foreign keys are always compared on stored values, so that joins stay indexable.
+    private static bool NeedsDecode(SqlExpression expression, bool ordering)
+        => expression.TypeMapping?.Converter?.QueryFacts is { } facts
+            && (ordering
+                ? !facts.PreservesOrder
+                : !facts.PreservesEquality
+                && !(expression is ColumnExpression { Column: { } column }
+                    && column.PropertyMappings.Any(m => m.Property.IsKey() || m.Property.IsForeignKey())));
+
+    // A comparison of a value-table column with a constant or parameter becomes a list of the values that satisfy it, which is
+    // matched against the stored column and so can use an index.
+    private SqlExpression? TryRewriteToValueList(ExpressionType operatorType, SqlExpression tableSide, SqlExpression valueSide)
+    {
+        if (tableSide.TypeMapping?.Converter is not
+            {
+                QueryFacts: { Format: ValueConverterStoredFormat.ValueTable, PreservesOrder: false, ValueTable: { } table }
+            } converter)
+        {
+            return null;
+        }
+
+        var modelClrType = converter.ModelClrType.UnwrapNullableType();
+        var modelValues = table.Select(p => p.Value).Distinct().ToList();
+
+        switch (valueSide)
+        {
+            case SqlConstantExpression { Value: { } value }:
+                value = ToModelValue(value, modelClrType);
+                return _sqlExpressionFactory.In(
+                    tableSide,
+                    modelValues
+                        .Where(v => Satisfies(operatorType, Comparer<object>.Default.Compare(v, value)))
+                        .Select(v => _sqlExpressionFactory.Constant(v, modelClrType))
+                        .ToList());
+
+            case SqlParameterExpression parameter:
+                var typedValues = Array.CreateInstance(modelClrType, modelValues.Count);
+                for (var i = 0; i < modelValues.Count; i++)
+                {
+                    typedValues.SetValue(modelValues[i], i);
+                }
+
+                var valueExtractor = Expression.Lambda(
+                    Expression.Call(
+                        ValueTableMatchesMethod.MakeGenericMethod(modelClrType),
+                        QueryCompilationContext.QueryContextParameter,
+                        Expression.Constant(parameter.Name),
+                        Expression.Constant(operatorType),
+                        Expression.Constant(typedValues)),
+                    QueryCompilationContext.QueryContextParameter);
+
+                var queryParameter = _queryCompilationContext.RegisterRuntimeParameter(
+                    $"valuetable_{parameter.Name}_{_valueTableParameterCount++}", valueExtractor);
+
+                return Visit(queryParameter) is SqlParameterExpression listParameter
+                    ? _sqlExpressionFactory.In(tableSide, listParameter)
+                    : null;
+
+            default:
+                return null;
+        }
+    }
+
+    private static List<T> ValueTableMatches<T>(QueryContext queryContext, string parameterName, ExpressionType operatorType, T[] values)
+        => queryContext.Parameters[parameterName] is { } value
+            ? values.Where(v => Satisfies(operatorType, Comparer<T>.Default.Compare(v, (T)ToModelValue(value, typeof(T))))).ToList()
+            : [];
+
+    private static object ToModelValue(object value, Type modelClrType)
+        => modelClrType.IsInstanceOfType(value)
+            ? value
+            : modelClrType.IsEnum
+                ? Enum.ToObject(modelClrType, value)
+                : Convert.ChangeType(value, modelClrType, CultureInfo.InvariantCulture);
+
+    private static bool Satisfies(ExpressionType operatorType, int comparison)
+        => operatorType switch
+        {
+            ExpressionType.LessThan => comparison < 0,
+            ExpressionType.LessThanOrEqual => comparison <= 0,
+            ExpressionType.GreaterThan => comparison > 0,
+            _ => comparison >= 0
+        };
+
+    private SqlExpression Decode(SqlExpression expression)
+    {
+        var converter = expression.TypeMapping!.Converter!;
+        var facts = converter.QueryFacts!;
+
+        SqlExpression? decoded;
+        if (facts.Format == ValueConverterStoredFormat.Custom)
+        {
+            // The escape hatch: translate the converter's own lambda over the column seen as what is stored.
+            var storedToNative = facts.StoredToNative!;
+            var storedTypeMapping = Dependencies.TypeMappingSource.FindMapping(
+                converter.ProviderClrType, expression.TypeMapping.StoreType, unicode: expression.TypeMapping.IsUnicode,
+                size: expression.TypeMapping.Size);
+            var stored = new ClrTypeChangeExpression(expression, storedToNative.Parameters[0].Type, storedTypeMapping);
+            decoded = Visit(ReplacingExpressionVisitor.Replace(storedToNative.Parameters[0], stored, storedToNative.Body)) as SqlExpression;
+        }
+        else
+        {
+            decoded = _sqlExpressionFactory.DecodeStoredValue(expression);
+        }
+
+        return decoded is not null
+            ? _sqlExpressionFactory.ApplyDefaultTypeMapping(decoded)
+            : throw new InvalidOperationException(
+                $"SPIKE: the value converter '{converter.GetType().ShortDisplayName()}' does not support this operation in a query.");
+    }
+
+    #endregion
+
     /// <inheritdoc />
     protected override Expression VisitBinary(BinaryExpression node)
     {
@@ -418,7 +657,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             _ => node.NodeType
         };
 
-        return TranslationFailed(node.Left, visitedLeft, out var sqlLeft) || TranslationFailed(node.Right, visitedRight, out var sqlRight) ? QueryCompilationContext.NotTranslatedExpression : uncheckedNodeTypeVariant == ExpressionType.Coalesce ? _sqlExpressionFactory.Coalesce(sqlLeft!, sqlRight!) : _sqlExpressionFactory.MakeBinary( uncheckedNodeTypeVariant, sqlLeft!, sqlRight!, typeMapping: null) ?? QueryCompilationContext.NotTranslatedExpression;
+        return TranslationFailed(node.Left, visitedLeft, out var sqlLeft) || TranslationFailed(node.Right, visitedRight, out var sqlRight) ? QueryCompilationContext.NotTranslatedExpression : uncheckedNodeTypeVariant == ExpressionType.Coalesce ? _sqlExpressionFactory.Coalesce(sqlLeft!, sqlRight!) : MakeBinaryWithConverterFacts(uncheckedNodeTypeVariant, sqlLeft!, sqlRight!) ?? QueryCompilationContext.NotTranslatedExpression;
 
         Expression ProcessGetType(StructuralTypeReferenceExpression typeReference, Type comparisonType, bool match)
         {
@@ -798,6 +1037,22 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
     /// <inheritdoc />
     protected override Expression VisitMethodCall(MethodCallExpression node)
     {
+        // SPIKE: sort key marker
+        if (node.Method.IsGenericMethod
+            && node.Method.GetGenericMethodDefinition() == OrderingKeyMethod)
+        {
+            var key = Visit(node.Arguments[0]);
+            return key is SqlExpression sqlKey && NeedsDecode(sqlKey, ordering: true) ? Decode(sqlKey) : key;
+        }
+
+        // SPIKE: equality key marker
+        if (node.Method.IsGenericMethod
+            && node.Method.GetGenericMethodDefinition() == EqualityKeyMethod)
+        {
+            var key = Visit(node.Arguments[0]);
+            return key is SqlExpression sqlKey ? ApplyConverterFactsToEqualityKey(sqlKey) : key;
+        }
+
         // EF.Property case
         if (node.TryGetEFPropertyArguments(out var source, out var propertyName))
         {
@@ -856,6 +1111,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 if (left is SqlExpression leftSql
                     && right is SqlExpression rightSql)
                 {
+                    // SPIKE
+                    (leftSql, rightSql) = ApplyConverterFacts(leftSql, rightSql, ordering: false);
                     sqlObject = leftSql;
                     scalarArguments = [rightSql];
                 }
@@ -898,6 +1155,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 if (left is SqlExpression leftSql
                     && right is SqlExpression rightSql)
                 {
+                    // SPIKE
+                    (leftSql, rightSql) = ApplyConverterFacts(leftSql, rightSql, ordering: false);
                     scalarArguments = [leftSql, rightSql];
                 }
                 else
@@ -1870,6 +2129,12 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         var selector = TranslateAggregateArgument(enumerableExpression.Selector);
         if (selector is SqlExpression)
         {
+            // SPIKE: MIN and MAX compare values, so they need the decoded value where stored order differs.
+            if (method.Name is nameof(Queryable.Min) or nameof(Queryable.Max))
+            {
+                selector = NeedsDecode((SqlExpression)selector, ordering: true) ? Decode((SqlExpression)selector) : selector;
+            }
+
             enumerableExpression = enumerableExpression.ApplySelector(selector);
         }
 

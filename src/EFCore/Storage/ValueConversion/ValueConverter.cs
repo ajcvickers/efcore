@@ -159,6 +159,12 @@ public abstract class ValueConverter
     public virtual ConverterMappingHints? MappingHints { get; }
 
     /// <summary>
+    ///     SPIKE (throwaway): facts about the stored form that query translation can act on. <see langword="null" /> means nothing
+    ///     is known and queries are translated against stored values.
+    /// </summary>
+    public virtual ValueConverterQueryFacts? QueryFacts { get; protected set; }
+
+    /// <summary>
     ///     If <see langword="true" />, then the nulls will be passed to the converter for conversion. Otherwise null
     ///     values always remain null.
     /// </summary>

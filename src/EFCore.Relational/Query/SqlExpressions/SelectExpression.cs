@@ -2301,6 +2301,9 @@ public sealed partial class SelectExpression : TableExpressionBase
     public void ApplyUnion(SelectExpression source2, bool distinct)
         => ApplySetOperation(SetOperationType.Union, source2, distinct);
 
+    // SPIKE (throwaway): set by the translator before a set operation is applied.
+    internal Func<SqlExpression, SqlExpression, (SqlExpression, SqlExpression)>? SetOperationColumnUnifier { get; set; }
+
     private void ApplySetOperation(
         SetOperationType setOperationType,
         SelectExpression select2,
@@ -2398,6 +2401,12 @@ public sealed partial class SelectExpression : TableExpressionBase
 
             var innerColumn1 = (SqlExpression)expression1;
             var innerColumn2 = (SqlExpression)expression2;
+
+            // SPIKE: let the translator make both sides hold the same kind of value.
+            if (SetOperationColumnUnifier is not null)
+            {
+                (innerColumn1, innerColumn2) = SetOperationColumnUnifier(innerColumn1, innerColumn2);
+            }
 
             var projectionAlias = GenerateUniqueColumnAlias(
                 GetProjectionAlias(projectionMember)

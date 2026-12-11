@@ -50,6 +50,19 @@ public class ValueConverter<TModel, TProvider> : ValueConverter
     }
 
     /// <summary>
+    ///     SPIKE (throwaway): a constructor that also takes query facts, so a compiled model can carry them.
+    /// </summary>
+    public ValueConverter(
+        Expression<Func<TModel, TProvider>> convertToProviderExpression,
+        Expression<Func<TProvider, TModel>> convertFromProviderExpression,
+        ConverterMappingHints? mappingHints,
+        ValueConverterQueryFacts? queryFacts)
+        : base(convertToProviderExpression, convertFromProviderExpression, mappingHints)
+    {
+        QueryFacts = queryFacts;
+    }
+
+    /// <summary>
     ///     <para>
     ///         Initializes a new instance of the <see cref="ValueConverter{TModel,TProvider}" /> class, allowing conversion of
     ///         nulls.
@@ -252,6 +265,31 @@ public class ValueConverter<TModel, TProvider> : ValueConverter
 
     private Expression ConstructorExpressionCore(bool includeMappingHints)
     {
+        // SPIKE: ConvertsNulls together with query facts is not handled.
+        if (QueryFacts is not null
+            && !ConvertsNulls)
+        {
+            return Expression.New(
+                typeof(ValueConverter<TModel, TProvider>).GetConstructor(
+                [
+                    typeof(Expression<Func<TModel, TProvider>>),
+                    typeof(Expression<Func<TProvider, TModel>>),
+                    typeof(ConverterMappingHints),
+                    typeof(ValueConverterQueryFacts)
+                ])!,
+                ConvertToProviderExpression,
+                ConvertFromProviderExpression,
+                includeMappingHints && MappingHints != null
+                    ? Expression.New(
+                        MappingHintsCtor,
+                        Expression.Constant(MappingHints.Size, typeof(int?)),
+                        Expression.Constant(MappingHints.Precision, typeof(int?)),
+                        Expression.Constant(MappingHints.Scale, typeof(int?)),
+                        Expression.Constant(MappingHints.IsUnicode, typeof(bool?)))
+                    : Expression.Constant(null, typeof(ConverterMappingHints)),
+                QueryFacts.ToConstructionExpression());
+        }
+
         if (!includeMappingHints)
         {
             return ConvertsNulls

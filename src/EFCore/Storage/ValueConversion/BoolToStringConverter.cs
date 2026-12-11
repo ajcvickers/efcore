@@ -40,6 +40,11 @@ public class BoolToStringConverter : BoolToTwoValuesConverter<string>
             FromProvider(trueValue),
             new ConverterMappingHints(size: Math.Max(falseValue.Length, trueValue.Length)).With(mappingHints))
     {
+        // SPIKE: two values; whether they sort like false and true depends on this instance.
+        QueryFacts = ValueConverterQueryFacts.FromValueTable(
+            preservesEquality: true,
+            preservesOrder: string.CompareOrdinal(falseValue, trueValue) < 0,
+            falseValue, false, trueValue, true);
     }
 
     private static readonly ConverterMappingHints DefaultMappingHints = new(size: 1);

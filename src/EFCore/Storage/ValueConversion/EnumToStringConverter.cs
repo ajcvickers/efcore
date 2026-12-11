@@ -41,6 +41,11 @@ public class EnumToStringConverter<TEnum> : StringEnumConverter<TEnum, string, T
             ToEnum(),
             mappingHints)
     {
+        // SPIKE: names are stored, so equality works on the stored form (ignoring case and numeric strings) but ordering does not.
+        QueryFacts = ValueConverterQueryFacts.FromValueTable(
+            preservesEquality: true,
+            preservesOrder: false,
+            Enum.GetNames<TEnum>().SelectMany(n => new object[] { n, Enum.Parse<TEnum>(n) }).ToArray());
     }
 
     /// <summary>

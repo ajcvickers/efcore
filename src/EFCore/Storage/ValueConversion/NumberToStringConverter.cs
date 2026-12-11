@@ -40,6 +40,10 @@ public class NumberToStringConverter<TNumber> : StringNumberConverter<TNumber, s
             ToNumber(),
             DefaultHints.With(mappingHints))
     {
+        // SPIKE: digits are stored, so ordering never works on the stored form; equality works unless one value has several
+        // spellings (decimal keeps its scale).
+        QueryFacts = ValueConverterQueryFacts.InvariantText(
+            preservesEquality: typeof(TNumber).UnwrapNullableType() != typeof(decimal), preservesOrder: false);
     }
 
     /// <summary>

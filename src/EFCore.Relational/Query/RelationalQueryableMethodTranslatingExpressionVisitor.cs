@@ -309,6 +309,42 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
             return source.UpdateShaperExpression(MarkShaperNullable(source.ShaperExpression));
         }
 
+        // SPIKE: mark sort keys, so the SQL translator can decode a converted key whichever provider override translates it.
+        if (method.DeclaringType == typeof(Queryable)
+            && method.Name is nameof(Queryable.OrderBy) or nameof(Queryable.OrderByDescending) or nameof(Queryable.ThenBy)
+                or nameof(Queryable.ThenByDescending)
+            && methodCallExpression.Arguments.Count == 2
+            && methodCallExpression.Arguments[1].UnwrapLambdaFromQuote() is { } keySelector)
+        {
+            methodCallExpression = methodCallExpression.Update(
+                null,
+                [
+                    methodCallExpression.Arguments[0],
+                    Expression.Quote(
+                        Expression.Lambda(
+                            keySelector.Type,
+                            Expression.Call(
+                                RelationalSqlTranslatingExpressionVisitor.OrderingKeyMethod.MakeGenericMethod(keySelector.ReturnType),
+                                keySelector.Body),
+                            keySelector.Parameters))
+                ]);
+        }
+
+        // SPIKE: mark the item of Contains, so the SQL translator can decode it whichever provider override translates it.
+        if (method.IsGenericMethod
+            && method.GetGenericMethodDefinition() == QueryableMethods.Contains
+            && methodCallExpression.Arguments[1] is var containsItem
+            && _queryCompilationContext.Model.FindEntityType(containsItem.Type) is null)
+        {
+            methodCallExpression = methodCallExpression.Update(
+                null,
+                [
+                    methodCallExpression.Arguments[0],
+                    Expression.Call(
+                        RelationalSqlTranslatingExpressionVisitor.EqualityKeyMethod.MakeGenericMethod(containsItem.Type), containsItem)
+                ]);
+        }
+
         var translated = base.VisitMethodCall(methodCallExpression);
 
         // For Contains over a collection parameter, if the provider hasn't implemented TranslateCollection (e.g. OPENJSON on SQL
@@ -624,6 +660,9 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
         source1 = TranslateSetOperationOperand(source1);
         source2 = TranslateSetOperationOperand(source2);
 
+        // SPIKE
+        ((SelectExpression)source1.QueryExpression).SetOperationColumnUnifier
+            = (c1, c2) => _sqlTranslator.ApplyConverterFactsToSetOperation(c1, c2, distinct: false);
         ((SelectExpression)source1.QueryExpression).ApplyUnion((SelectExpression)source2.QueryExpression, distinct: false);
 
         return source1.UpdateShaperExpression(
@@ -663,6 +702,9 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
 
             return TranslateAny(source, anyLambda);
         }
+
+        // SPIKE: a decoded item needs the other side decoded too when that is a stored column.
+        (translatedItem, projection) = _sqlTranslator.ApplyConverterFacts(translatedItem, projection, ordering: false);
 
         // Pattern-match Contains over ValuesExpression, translating to simplified 'item IN (1, 2, 3)' with constant elements.
         if (TryExtractBareInlineCollectionValues(source, out var values, out var valuesParameter))
@@ -727,6 +769,15 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
             _queryCompilationContext.Logger.DistinctAfterOrderByWithoutRowLimitingOperatorWarning();
         }
 
+        // SPIKE: deduplicate a scalar by value, not by its stored form, where the two differ.
+        if (TryGetProjection(source, out var distinctProjection)
+            && _sqlTranslator.ApplyConverterFactsToEqualityKey(distinctProjection) is var decodedProjection
+            && decodedProjection != distinctProjection)
+        {
+            selectExpression.ReplaceProjection(
+                new Dictionary<ProjectionMember, Expression> { { new ProjectionMember(), decodedProjection } });
+        }
+
         selectExpression.ApplyDistinct();
         return source;
     }
@@ -761,6 +812,9 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
         source1 = TranslateSetOperationOperand(source1);
         source2 = TranslateSetOperationOperand(source2);
 
+        // SPIKE
+        ((SelectExpression)source1.QueryExpression).SetOperationColumnUnifier
+            = (c1, c2) => _sqlTranslator.ApplyConverterFactsToSetOperation(c1, c2, distinct: true);
         ((SelectExpression)source1.QueryExpression).ApplyExcept((SelectExpression)source2.QueryExpression, distinct: true);
 
         // Since except has result from source1, we don't need to change shaper
@@ -1209,6 +1263,12 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
                     return null;
                 }
 
+                // SPIKE: group by the value, not by its stored form, where the two differ.
+                if (translation is SqlExpression sqlKey)
+                {
+                    translation = _sqlTranslator.ApplyConverterFactsToEqualityKey(sqlKey);
+                }
+
                 return translation.Type == expression.Type
                     ? translation
                     : Expression.Convert(translation, expression.Type);
@@ -1230,6 +1290,9 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
         source1 = TranslateSetOperationOperand(source1);
         source2 = TranslateSetOperationOperand(source2);
 
+        // SPIKE
+        ((SelectExpression)source1.QueryExpression).SetOperationColumnUnifier
+            = (c1, c2) => _sqlTranslator.ApplyConverterFactsToSetOperation(c1, c2, distinct: true);
         ((SelectExpression)source1.QueryExpression).ApplyIntersect((SelectExpression)source2.QueryExpression, distinct: true);
 
         // For intersect since result comes from both sides, if one of them is non-nullable then both are non-nullable
@@ -2707,6 +2770,9 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
         source1 = TranslateSetOperationOperand(source1);
         source2 = TranslateSetOperationOperand(source2);
 
+        // SPIKE
+        ((SelectExpression)source1.QueryExpression).SetOperationColumnUnifier
+            = (c1, c2) => _sqlTranslator.ApplyConverterFactsToSetOperation(c1, c2, distinct: true);
         ((SelectExpression)source1.QueryExpression).ApplyUnion((SelectExpression)source2.QueryExpression, distinct: true);
 
         return source1.UpdateShaperExpression(

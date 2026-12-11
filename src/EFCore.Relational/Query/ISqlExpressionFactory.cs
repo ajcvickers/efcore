@@ -390,6 +390,12 @@ public interface ISqlExpressionFactory
     SqlExpression In(SqlExpression item, SelectExpression subquery);
 
     /// <summary>
+    ///     SPIKE (throwaway): turns an expression holding a value converter's stored value into the natively mapped value, using the
+    ///     stored format the converter declares. Returns <see langword="null" /> when the provider cannot.
+    /// </summary>
+    SqlExpression? DecodeStoredValue(SqlExpression expression);
+
+    /// <summary>
     ///     Creates a new <see cref="InExpression" /> which represents an IN operation in a SQL tree.
     /// </summary>
     /// <param name="item">An item to look into values.</param>

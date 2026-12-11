@@ -145,6 +145,22 @@ public class SqliteSqlExpressionFactory : SqlExpressionFactory
     ///     any release. You should only use it directly in your code with extreme caution and knowing that
     ///     doing so can result in application failures when updating to a new Entity Framework Core release.
     /// </summary>
+    // SPIKE: SQLite's own decimal is text, so a decimal stored as a string needs no cast. It does need the EF_DECIMAL collation,
+    // because the converter's text is not the one spelling per value that the native mapping writes.
+    protected override SqlExpression? DecodeInvariantText(
+        SqlExpression stored,
+        Type modelClrType,
+        RelationalTypeMapping nativeTypeMapping)
+        => modelClrType == typeof(decimal)
+            ? new CollateExpression(new ClrTypeChangeExpression(stored, modelClrType, nativeTypeMapping), "EF_DECIMAL")
+            : base.DecodeInvariantText(stored, modelClrType, nativeTypeMapping);
+
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
     [return: NotNullIfNotNull(nameof(sqlExpression))]
     public override SqlExpression? ApplyTypeMapping(SqlExpression? sqlExpression, RelationalTypeMapping? typeMapping)
         => sqlExpression is not { TypeMapping: null }

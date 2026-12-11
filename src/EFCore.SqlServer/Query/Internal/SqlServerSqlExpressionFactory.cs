@@ -33,6 +33,22 @@ public class SqlServerSqlExpressionFactory : SqlExpressionFactory
     ///     any release. You should only use it directly in your code with extreme caution and knowing that
     ///     doing so can result in application failures when updating to a new Entity Framework Core release.
     /// </summary>
+    // SPIKE: a decimal cast needs precision and scale, and only the property can supply them.
+    protected override RelationalTypeMapping? FindNativeTypeMapping(SqlExpression expression, Type modelClrType)
+        => modelClrType != typeof(decimal)
+            ? base.FindNativeTypeMapping(expression, modelClrType)
+            : FindConvertedProperty(expression) is { } property && property.GetPrecision() is { } precision
+                ? _typeMappingSource.FindMapping(typeof(decimal), storeTypeName: null, precision: precision, scale: property.GetScale() ?? 0)
+                : throw new InvalidOperationException(
+                    "SPIKE: a decimal stored as a string can only be compared by value on SQL Server when the property has a "
+                    + "configured precision and scale. Call 'HasPrecision' on the property.");
+
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
     [return: NotNullIfNotNull(nameof(sqlExpression))]
     public override SqlExpression? ApplyTypeMapping(SqlExpression? sqlExpression, RelationalTypeMapping? typeMapping)
         => sqlExpression switch
