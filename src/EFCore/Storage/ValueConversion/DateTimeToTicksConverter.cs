@@ -38,5 +38,7 @@ public class DateTimeToTicksConverter : ValueConverter<DateTime, long>
             v => new DateTime(v),
             mappingHints)
     {
+        // SPIKE 3
+        QueryFacts = ValueConverterQueryFacts.Ticks();
     }
 }

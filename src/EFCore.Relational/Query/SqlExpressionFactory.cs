@@ -65,6 +65,10 @@ public class SqlExpressionFactory : ISqlExpressionFactory
         }
     }
 
+    /// <inheritdoc />
+    public virtual SqlExpression? EncodeNativeValue(SqlExpression native, RelationalTypeMapping storedTypeMapping)
+        => null;
+
     /// <summary>
     ///     SPIKE: the type mapping the value would have with no value converter.
     /// </summary>

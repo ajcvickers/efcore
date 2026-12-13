@@ -39,6 +39,8 @@ public class DateTimeToBinaryConverter : ValueConverter<DateTime, long>
             v => DateTime.FromBinary(v),
             mappingHints)
     {
+        // SPIKE 3: the stored number includes the Kind, so neither equality nor order survives, and nothing can decode it.
+        QueryFacts = ValueConverterQueryFacts.None(preservesEquality: false, preservesOrder: false);
     }
 
     /// <summary>

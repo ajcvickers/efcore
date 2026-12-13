@@ -350,14 +350,40 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
     /// </summary>
     internal (SqlExpression Left, SqlExpression Right) ApplyConverterFacts(SqlExpression left, SqlExpression right, bool ordering)
     {
+        // SPIKE 3: a value computed on the server with no type mapping yet (SQLite's strftime for DateTime.UtcNow) would otherwise
+        // be given the other side's converting mapping by inference, as if it were a parameter. It is a native value.
+        left = MapComputedValueNatively(left, right);
+        right = MapComputedValueNatively(right, left);
+
         var decodeLeft = NeedsDecode(left, ordering);
         var decodeRight = NeedsDecode(right, ordering);
 
         if (!decodeLeft && !decodeRight)
         {
+            // SPIKE 3: one side is stored in a form that works for this comparison and the other is a native value computed on the
+            // server (GETUTCDATE(), another column). Encode the native side, so the stored column stays bare and indexable.
+            if (TryEncode(left, right) is { } encodedRight)
+            {
+                return (left, encodedRight);
+            }
+
+            if (TryEncode(right, left) is { } encodedLeft)
+            {
+                return (encodedLeft, right);
+            }
+
             // One side is stored and the other isn't stored the same way (for example a decoded MAX): compare native values.
             decodeLeft = CanDecode(left) && right.TypeMapping is not null && !SameStoredForm(left, right);
             decodeRight = CanDecode(right) && left.TypeMapping is not null && !SameStoredForm(right, left);
+
+            // SPIKE 3: a converter with facts, a differently stored other side, and no way to bring them together.
+            if (!decodeLeft && !decodeRight && (StoredDifferentlyWithFacts(left, right) || StoredDifferentlyWithFacts(right, left)))
+            {
+                var converter = (left.TypeMapping!.Converter?.QueryFacts is not null ? left : right).TypeMapping!.Converter!;
+                throw new InvalidOperationException(
+                    $"SPIKE: a value stored through '{converter.GetType().ShortDisplayName()}' is compared with a value that is stored "
+                    + "differently, and the provider cannot convert either to the form of the other.");
+            }
         }
         else
         {
@@ -406,8 +432,33 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
     internal SqlExpression ApplyConverterFactsToEqualityKey(SqlExpression expression)
         => NeedsDecode(expression, ordering: false) ? Decode(expression) : expression;
 
+    // COALESCE and CASE pass values through, so a parameter inside them is still converted like the column. A function or
+    // arithmetic computes a new value. COALESCE being a function here is why this needs a better test than the node type.
+    private SqlExpression MapComputedValueNatively(SqlExpression expression, SqlExpression other)
+        => expression.TypeMapping is null
+            && other.TypeMapping?.Converter?.QueryFacts is not null
+            && expression is SqlFunctionExpression { Name: not "COALESCE" }
+                or SqlBinaryExpression { OperatorType: not ExpressionType.Coalesce }
+                or SqlUnaryExpression { OperatorType: ExpressionType.Negate }
+                ? _sqlExpressionFactory.ApplyDefaultTypeMapping(expression)
+                : expression;
+
+    private SqlExpression? TryEncode(SqlExpression stored, SqlExpression other)
+        => stored.TypeMapping is { Converter.QueryFacts: not null } storedTypeMapping
+            && other.TypeMapping is { Converter: null }
+            && !SameStoredForm(stored, other)
+            && other.Type.UnwrapNullableType() == storedTypeMapping.Converter.ModelClrType.UnwrapNullableType()
+                ? _sqlExpressionFactory.EncodeNativeValue(other, storedTypeMapping)
+                : null;
+
+    private static bool StoredDifferentlyWithFacts(SqlExpression withFacts, SqlExpression other)
+        => withFacts.TypeMapping?.Converter?.QueryFacts is not null
+            && other.TypeMapping is not null
+            && !SameStoredForm(withFacts, other);
+
     private static bool CanDecode(SqlExpression expression)
-        => expression.TypeMapping?.Converter?.QueryFacts is { Format: not ValueConverterStoredFormat.None };
+        => expression.TypeMapping?.Converter?.QueryFacts is
+            { Format: not ValueConverterStoredFormat.None and not ValueConverterStoredFormat.Ticks };
 
     private static Type StoredClrType(SqlExpression expression)
         => (expression.TypeMapping!.Converter?.ProviderClrType ?? expression.TypeMapping.ClrType).UnwrapNullableType();

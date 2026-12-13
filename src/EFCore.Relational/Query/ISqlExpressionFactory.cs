@@ -396,6 +396,12 @@ public interface ISqlExpressionFactory
     SqlExpression? DecodeStoredValue(SqlExpression expression);
 
     /// <summary>
+    ///     SPIKE 3 (throwaway): the other direction. Turns a natively mapped value into the stored form of the given converting
+    ///     type mapping, so that it can be compared with a stored column. Returns <see langword="null" /> when the provider cannot.
+    /// </summary>
+    SqlExpression? EncodeNativeValue(SqlExpression native, RelationalTypeMapping storedTypeMapping);
+
+    /// <summary>
     ///     Creates a new <see cref="InExpression" /> which represents an IN operation in a SQL tree.
     /// </summary>
     /// <param name="item">An item to look into values.</param>

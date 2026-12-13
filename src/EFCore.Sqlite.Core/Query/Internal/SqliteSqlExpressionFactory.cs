@@ -145,6 +145,52 @@ public class SqliteSqlExpressionFactory : SqlExpressionFactory
     ///     any release. You should only use it directly in your code with extreme caution and knowing that
     ///     doing so can result in application failures when updating to a new Entity Framework Core release.
     /// </summary>
+    // SPIKE 3: DateTime (text 'yyyy-MM-dd HH:mm:ss[.fffffff]') to ticks:
+    // (CAST(strftime('%s', x) AS INTEGER) + 62135596800) * 10000000 + CAST(substr(substr(x, 21) || '0000000', 1, 7) AS INTEGER)
+    public override SqlExpression? EncodeNativeValue(SqlExpression native, RelationalTypeMapping storedTypeMapping)
+    {
+        if (storedTypeMapping.Converter?.QueryFacts?.Format != ValueConverterStoredFormat.Ticks
+            || native.Type.UnwrapNullableType() != typeof(DateTime))
+        {
+            return base.EncodeNativeValue(native, storedTypeMapping);
+        }
+
+        var typeMappingSource = Dependencies.TypeMappingSource;
+        var longTypeMapping = typeMappingSource.FindMapping(typeof(long))!;
+        var intTypeMapping = typeMappingSource.FindMapping(typeof(int))!;
+        var stringTypeMapping = typeMappingSource.FindMapping(typeof(string))!;
+        var seconds = Convert(
+            Function(
+                "strftime", [Constant("%s", stringTypeMapping), native],
+                nullable: true, argumentsPropagateNullability: [false, true], typeof(string), stringTypeMapping),
+            typeof(long), longTypeMapping);
+        var fractionText = Function(
+            "substr",
+            [
+                Add(
+                    Function(
+                        "substr", [native, Constant(21, intTypeMapping)],
+                        nullable: true, argumentsPropagateNullability: [true, false], typeof(string), stringTypeMapping),
+                    Constant("0000000", stringTypeMapping), stringTypeMapping),
+                Constant(1, intTypeMapping), Constant(7, intTypeMapping)
+            ],
+            nullable: true, argumentsPropagateNullability: [true, false, false], typeof(string), stringTypeMapping);
+        var ticks = Add(
+            Multiply(
+                Add(seconds, Constant(62135596800L, longTypeMapping), longTypeMapping),
+                Constant(10000000L, longTypeMapping), longTypeMapping),
+            Convert(fractionText, typeof(long), longTypeMapping),
+            longTypeMapping);
+
+        return new ClrTypeChangeExpression(ticks, native.Type, storedTypeMapping);
+    }
+
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
     // SPIKE: SQLite's own decimal is text, so a decimal stored as a string needs no cast. It does need the EF_DECIMAL collation,
     // because the converter's text is not the one spelling per value that the native mapping writes.
     protected override SqlExpression? DecodeInvariantText(

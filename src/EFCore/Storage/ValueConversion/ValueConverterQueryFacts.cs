@@ -18,7 +18,10 @@ public enum ValueConverterStoredFormat
     InvariantText,
 
     /// <summary>A lambda turns a stored value into a natively mapped value.</summary>
-    Custom
+    Custom,
+
+    /// <summary>SPIKE 3: the stored number is the tick count of the date/time value.</summary>
+    Ticks
 }
 
 /// <summary>
@@ -29,6 +32,7 @@ public class ValueConverterQueryFacts
     private static readonly MethodInfo NoneMethod = typeof(ValueConverterQueryFacts).GetMethod(nameof(None))!;
     private static readonly MethodInfo InvariantTextMethod = typeof(ValueConverterQueryFacts).GetMethod(nameof(InvariantText))!;
     private static readonly MethodInfo ValueTableMethod = typeof(ValueConverterQueryFacts).GetMethod(nameof(FromValueTable))!;
+    private static readonly MethodInfo TicksMethod = typeof(ValueConverterQueryFacts).GetMethod(nameof(Ticks))!;
     private static readonly MethodInfo CustomMethod = typeof(ValueConverterQueryFacts).GetMethod(nameof(Custom))!;
 
     private ValueConverterQueryFacts(
@@ -52,6 +56,10 @@ public class ValueConverterQueryFacts
     /// <summary>The stored string is the invariant text of the model type.</summary>
     public static ValueConverterQueryFacts InvariantText(bool preservesEquality, bool preservesOrder)
         => new(preservesEquality, preservesOrder, ValueConverterStoredFormat.InvariantText);
+
+    /// <summary>SPIKE 3: the stored number is the tick count of the value. Equal values are stored equal and sort alike.</summary>
+    public static ValueConverterQueryFacts Ticks()
+        => new(preservesEquality: true, preservesOrder: true, ValueConverterStoredFormat.Ticks);
 
     /// <summary>The stored values are listed: stored value, model value, stored value, model value, and so on.</summary>
     public static ValueConverterQueryFacts FromValueTable(bool preservesEquality, bool preservesOrder, params object[] storedAndModelValues)
@@ -109,6 +117,7 @@ public class ValueConverterQueryFacts
                             Expression.Convert(Expression.Constant(p.Value), typeof(object))
                         }))),
             ValueConverterStoredFormat.InvariantText => Expression.Call(InvariantTextMethod, flags),
+            ValueConverterStoredFormat.Ticks => Expression.Call(TicksMethod),
             ValueConverterStoredFormat.Custom => Expression.Call(
                 CustomMethod.MakeGenericMethod(StoredToNative!.Parameters[0].Type, StoredToNative.ReturnType),
                 flags[0],
