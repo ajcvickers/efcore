@@ -11160,10 +11160,10 @@ public partial class ManyTypesEntityType
                 size: 48,
                 unicode: true,
                 dbType: System.Data.DbType.String),
-            converter: new ValueConverter<TimeOnly, string>(string (TimeOnly v, DbContext context) => (v.Ticks % 10000000L == 0L ? string.Format(CultureInfo.InvariantCulture, "{0:HH\\:mm\\:ss}", ((object)v)) : v.ToString("o")), TimeOnly (string v, DbContext context) => TimeOnly.Parse(v, CultureInfo.InvariantCulture, DateTimeStyles.None)),
+            converter: new ValueConverter<TimeOnly, string>(string (TimeOnly v) => (v.Ticks % 10000000L == 0L ? string.Format(CultureInfo.InvariantCulture, "{0:HH\\:mm\\:ss}", ((object)v)) : v.ToString("o")), TimeOnly (string v) => TimeOnly.Parse(v, CultureInfo.InvariantCulture, DateTimeStyles.None), default(ConverterMappingHints), new ProviderValueSemantics(true, true, ProviderValueFormat.InvariantText)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<TimeOnly, string>(
                 JsonStringReaderWriter.Instance,
-                new ValueConverter<TimeOnly, string>(string (TimeOnly v, DbContext context) => (v.Ticks % 10000000L == 0L ? string.Format(CultureInfo.InvariantCulture, "{0:HH\\:mm\\:ss}", ((object)v)) : v.ToString("o")), TimeOnly (string v, DbContext context) => TimeOnly.Parse(v, CultureInfo.InvariantCulture, DateTimeStyles.None))));
+                new ValueConverter<TimeOnly, string>(string (TimeOnly v) => (v.Ticks % 10000000L == 0L ? string.Format(CultureInfo.InvariantCulture, "{0:HH\\:mm\\:ss}", ((object)v)) : v.ToString("o")), TimeOnly (string v) => TimeOnly.Parse(v, CultureInfo.InvariantCulture, DateTimeStyles.None), default(ConverterMappingHints), new ProviderValueSemantics(true, true, ProviderValueFormat.InvariantText))));
         timeOnlyToStringConverterProperty.SetSentinelFromProviderValue("00:00:00");
         timeOnlyToStringConverterProperty.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
 

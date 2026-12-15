@@ -43,7 +43,9 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     // converted to another kind of value, the result is the value as the database would hold it with no value converter. A
     // number that is stored as another type of number is computed with as it is. Where the provider cannot convert the
     // provider value it is returned as it is, which is what was computed with before converters said anything about their
-    // provider values. The result can be wrong, hence the warning where the converter does say something.
+    // provider values. The result can be wrong, hence the warning where the converter does say something. Where what
+    // computes with the value is a member or a method, which the provider may yet decline to translate, the warning waits
+    // until it has been translated.
     /// <summary>
     ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
     ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
@@ -52,6 +54,9 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     /// </summary>
     [EntityFrameworkInternal]
     public virtual SqlExpression ConvertToComputable(SqlExpression expression)
+        => ConvertToComputable(expression, usedAsStored: null);
+
+    private SqlExpression ConvertToComputable(SqlExpression expression, List<SqlExpression>? usedAsStored)
     {
         if (expression.TypeMapping is not { ProviderValueSemantics: not null, Converter: { } converter }
             || IsStoredAsItsNumber(expression)
@@ -65,9 +70,25 @@ public partial class RelationalSqlTranslatingExpressionVisitor
             return unconverted;
         }
 
-        _queryCompilationContext.Logger.ProviderValueUsedInQueryWarning(converter, expression, FindConvertedProperty(expression));
+        if (usedAsStored is null)
+        {
+            _queryCompilationContext.Logger.ProviderValueUsedInQueryWarning(converter, expression, FindConvertedProperty(expression));
+        }
+        else
+        {
+            usedAsStored.Add(expression);
+        }
 
         return expression;
+    }
+
+    private void LogUsedAsStored(List<SqlExpression> usedAsStored)
+    {
+        foreach (var expression in usedAsStored)
+        {
+            _queryCompilationContext.Logger.ProviderValueUsedInQueryWarning(
+                expression.TypeMapping!.Converter!, expression, FindConvertedProperty(expression));
+        }
     }
 
     // Makes a value-converted bool that is used as a condition by itself, with nothing to compare it with, the model value.
@@ -91,7 +112,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     // The operands of a method that the method computes with. An operand that the method is declared to take as any type, as
     // EF.Functions.Collate does, is passed through to the database as it is. So are those of a function that the model maps,
     // which is declared in terms of what the database holds.
-    private void ConvertToComputable(MethodInfo method, ref SqlExpression? instance, List<SqlExpression> arguments)
+    private void ConvertToComputable(
+        MethodInfo method, ref SqlExpression? instance, List<SqlExpression> arguments, List<SqlExpression> usedAsStored)
     {
         // Equals is a comparison, which is made with the provider values where they compare as the model values do.
         if (_model.FindDbFunction(method) is not null
@@ -107,7 +129,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
                 && (instance.Type.UnwrapNullableType().IsEnum
                     || instance.TypeMapping?.Converter?.ProviderClrType.UnwrapNullableType() == typeof(string))))
         {
-            instance = ConvertToComputable(instance);
+            instance = ConvertToComputable(instance, usedAsStored);
         }
 
         var parameters = (method.IsGenericMethod ? method.GetGenericMethodDefinition() : method).GetParameters();
@@ -124,7 +146,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
             if (!parameterType.IsGenericParameter
                 && parameterType != typeof(object))
             {
-                arguments[i] = ConvertToComputable(arguments[i]);
+                arguments[i] = ConvertToComputable(arguments[i], usedAsStored);
             }
         }
     }

@@ -36,9 +36,10 @@ public abstract class ProviderValueFormat
 
     /// <summary>
     ///     The provider value is the text that the value converters of EF Core write for the model value: for a number, its
-    ///     digits in the invariant culture as <see cref="NumberToStringConverter{TNumber}" /> writes them, and for a
+    ///     digits in the invariant culture as <see cref="NumberToStringConverter{TNumber}" /> writes them, for a
     ///     <see cref="DateTimeOffset" />, <c>yyyy-MM-dd HH:mm:ss.FFFFFFFzzz</c> as
-    ///     <see cref="DateTimeOffsetToStringConverter" /> writes it.
+    ///     <see cref="DateTimeOffsetToStringConverter" /> writes it, and for a <see cref="TimeOnly" />, <c>HH:mm:ss</c> with
+    ///     seven digits of a fraction of a second where there is one, as <see cref="TimeOnlyToStringConverter" /> writes it.
     /// </summary>
     /// <remarks>
     ///     A database provider converts this text in a query only for the types of model value for which it knows that its
