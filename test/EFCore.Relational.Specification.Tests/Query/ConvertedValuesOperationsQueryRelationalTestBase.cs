@@ -132,6 +132,34 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
     protected OperationsContext CreateContext()
         => Fixture.CreateContext();
 
+    [Fact]
+    public virtual Task Sum_price_stored_as_cents()
+        => AssertSum(async: true, ss => ss.Set<OperationsEntity>().Select(e => e.PriceAsCents));
+
+    [Fact]
+    public virtual Task Where_price_stored_as_cents_times_two_greater_than_constant()
+        => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.PriceAsCents * 2 > 5m).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_price_stored_as_cents_greater_than_parameter_compares_provider_values()
+    {
+        var value = 2.5m;
+
+        return AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.PriceAsCents > value).Select(e => e.Id));
+    }
+
+    [Fact]
+    public virtual Task Where_price_stored_as_cents_greater_than_computed_value()
+        => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.PriceAsCents > e.Id * e.Id * 0.5m).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_code_stored_in_lower_case_StartsWith()
+        => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.CodeAsLowerCase.StartsWith("N2") || e.CodeAsLowerCase.Contains("N3")).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_code_stored_in_lower_case_equal_to_constant_compares_provider_values()
+        => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.CodeAsLowerCase == "N300").Select(e => e.Id));
+
     public abstract class ConvertedValuesOperationsQueryFixtureBase : QueryFixtureBase<OperationsContext>
     {
         private OperationsData _expectedData;
@@ -154,6 +182,24 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
                     b.Property(e => e.Wrapped).HasConversion(v => v.Value, v => new WrappedNumber(v));
                     b.Property(e => e.NullableWrapped).HasConversion(new ValueConverter<WrappedNumber, int>(v => v.Value, v => new WrappedNumber(v)));
                     b.Property(e => e.WrappedText).HasConversion(v => v.AsText(), v => new WrappedText(v));
+                    b.Property(e => e.PriceAsCents).HasConversion(
+                        new ValueConverter<decimal, long>(
+                            v => (long)(v * 100m),
+                            v => v / 100m,
+                            mappingHints: null,
+                            providerValueSemantics: new ProviderValueSemantics(
+                                preservesEquality: true,
+                                preservesOrder: true,
+                                new ProviderValueExpressionFormat<decimal, long>(v => v / 100m, v => (long)(v * 100m)))));
+                    b.Property(e => e.CodeAsLowerCase).HasConversion(
+                        new ValueConverter<string, string>(
+                            v => v.ToLowerInvariant(),
+                            v => v.ToUpperInvariant(),
+                            mappingHints: null,
+                            providerValueSemantics: new ProviderValueSemantics(
+                                preservesEquality: true,
+                                preservesOrder: false,
+                                new ProviderValueExpressionFormat<string, string>(v => v.ToUpper()))));
                 });
 
         protected override bool ShouldLogCategory(string logCategory)
@@ -218,6 +264,8 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
         public WrappedNumber Wrapped { get; set; }
         public WrappedNumber? NullableWrapped { get; set; }
         public WrappedText WrappedText { get; set; }
+        public decimal PriceAsCents { get; set; }
+        public string CodeAsLowerCase { get; set; }
     }
 
     public class OperationsData : ISetSource
@@ -252,7 +300,9 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
                 TimeOnlyAsTicks = new TimeOnly(id * 2, 30, 15).Add(TimeSpan.FromTicks(id * 7)),
                 Wrapped = new WrappedNumber(id * 100),
                 NullableWrapped = id % 2 == 0 ? null : new WrappedNumber(id * 100),
-                WrappedText = new WrappedText("N" + id * 100)
+                WrappedText = new WrappedText("N" + id * 100),
+                PriceAsCents = id * 1.25m,
+                CodeAsLowerCase = "N" + id * 100
             };
     }
 }

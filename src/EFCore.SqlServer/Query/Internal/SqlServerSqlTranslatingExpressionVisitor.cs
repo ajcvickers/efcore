@@ -692,6 +692,11 @@ public class SqlServerSqlTranslatingExpressionVisitor(
                 return QueryCompilationContext.NotTranslatedExpression;
             }
 
+#pragma warning disable EF1001 // Internal EF Core API usage.
+            translatedInstance = ConvertToComputable(translatedInstance);
+            translatedPattern = ConvertToComputable(translatedPattern);
+#pragma warning restore EF1001 // Internal EF Core API usage.
+
             // A char pattern's type mapping (e.g. that of a char column) can't be applied to the string instance, so use the instance's
             // default string type mapping instead.
             var stringTypeMapping = translatedPattern.Type == typeof(char)

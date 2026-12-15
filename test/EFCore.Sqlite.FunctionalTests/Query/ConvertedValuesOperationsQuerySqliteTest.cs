@@ -328,6 +328,79 @@ WHERE "o"."WrappedText" LIKE 'N3%'
 """);
     }
 
+    public override async Task Sum_price_stored_as_cents()
+    {
+        await base.Sum_price_stored_as_cents();
+
+        AssertSql(
+            """
+SELECT COALESCE(ef_sum(ef_divide(CAST("o"."PriceAsCents" AS TEXT), '100.0')), '0.0')
+FROM "OperationsEntity" AS "o"
+""");
+    }
+
+    public override async Task Where_price_stored_as_cents_times_two_greater_than_constant()
+    {
+        await base.Where_price_stored_as_cents_times_two_greater_than_constant();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE ef_compare(ef_multiply(ef_divide(CAST("o"."PriceAsCents" AS TEXT), '100.0'), '2.0'), '5.0') > 0
+""");
+    }
+
+    public override async Task Where_price_stored_as_cents_greater_than_parameter_compares_provider_values()
+    {
+        await base.Where_price_stored_as_cents_greater_than_parameter_compares_provider_values();
+
+        AssertSql(
+            """
+@value='250'
+
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."PriceAsCents" > @value
+""");
+    }
+
+    public override async Task Where_price_stored_as_cents_greater_than_computed_value()
+    {
+        await base.Where_price_stored_as_cents_greater_than_computed_value();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."PriceAsCents" > CAST(ef_multiply(ef_multiply(CAST("o"."Id" * "o"."Id" AS TEXT), '0.5'), '100.0') AS INTEGER)
+""");
+    }
+
+    public override async Task Where_code_stored_in_lower_case_StartsWith()
+    {
+        await base.Where_code_stored_in_lower_case_StartsWith();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE upper("o"."CodeAsLowerCase") LIKE 'N2%' OR instr(upper("o"."CodeAsLowerCase"), 'N3') > 0
+""");
+    }
+
+    public override async Task Where_code_stored_in_lower_case_equal_to_constant_compares_provider_values()
+    {
+        await base.Where_code_stored_in_lower_case_equal_to_constant_compares_provider_values();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."CodeAsLowerCase" = 'n300'
+""");
+    }
+
     [Fact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());

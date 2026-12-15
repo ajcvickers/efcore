@@ -75,6 +75,13 @@ public partial class RelationalSqlTranslatingExpressionVisitor
 
                 return _sqlExpressionFactory.Case(providerValue, whenClauses, elseResult);
 
+            // The expression is translated with the stored value in place of its parameter.
+            case IProviderValueExpressionFormat { ConvertFromProviderExpression: { Parameters: [var parameter], Body: var body } }
+                when FindProviderTypeMapping(convertedTypeMapping) is { } storedTypeMapping:
+                return TranslateFormatExpression(
+                    parameter, body, new ClrTypeChangeExpression(providerValue, parameter.Type, storedTypeMapping),
+                    unconvertedTypeMapping);
+
             // What a cast makes of text differs from one database to another, so a provider that has checked that its cast
             // reads the invariant format translates it. Until it does, the provider value is compared as it is.
             default:
@@ -100,8 +107,28 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     protected virtual SqlExpression? TranslateToProviderValue(
         SqlExpression unconvertedValue,
         ProviderValueFormat format,
-        RelationalTypeMapping convertedTypeMapping)
-        => null;
+        RelationalTypeMapping providerTypeMapping)
+        => format is IProviderValueExpressionFormat { ConvertToProviderExpression: { Parameters: [var parameter], Body: var body } }
+            && FindProviderTypeMapping(providerTypeMapping) is { } storedTypeMapping
+            && TranslateFormatExpression(parameter, body, unconvertedValue, storedTypeMapping) is { } stored
+                ? new ClrTypeChangeExpression(stored, unconvertedValue.Type, providerTypeMapping)
+                : null;
+
+    private SqlExpression? TranslateFormatExpression(
+        ParameterExpression parameter,
+        Expression body,
+        SqlExpression argument,
+        RelationalTypeMapping resultTypeMapping)
+    {
+        // What cannot be translated is no error: the value is then used as it is stored.
+        var translationErrorDetails = TranslationErrorDetails;
+        var translation = Visit(ReplacingExpressionVisitor.Replace(parameter, argument, body));
+        TranslationErrorDetails = translationErrorDetails;
+
+        return translation is SqlExpression sqlExpression
+            ? _sqlExpressionFactory.ApplyTypeMapping(sqlExpression, resultTypeMapping)
+            : null;
+    }
 
     /// <summary>
     ///     Finds the type mapping that a value of the given model type has when it is stored with no value converter.
@@ -363,8 +390,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         // Two numbers of different types are compared by value by the database, where each is stored as the number it is. Keys
         // and foreign keys are always compared for equality as they are stored, also where a foreign key is stored differently
         // from the key it references.
-        if ((IsStoredAsItsNumber(left) && IsStoredAsItsNumber(right))
-            || (!ordering && (IsKeyOrForeignKey(left) || IsKeyOrForeignKey(right))))
+        if (IsStoredAsItsNumber(left) && IsStoredAsItsNumber(right)
+            || !ordering && (IsKeyOrForeignKey(left) || IsKeyOrForeignKey(right)))
         {
             return (left, right);
         }
@@ -623,7 +650,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     private static bool IsStoredAsItsNumber(SqlExpression expression)
         => ProviderFormClrType(expression).IsNumeric()
             && (expression.TypeMapping?.Converter is not { } converter
-                || converter.ConvertToProviderExpression is { Parameters: [var parameter, ..], Body: var body }
+                || converter.ConvertToProviderExpression is { Parameters: [var parameter], Body: var body }
                 && RemoveConverts(body) == parameter);
 
     private static Expression RemoveConverts(Expression expression)

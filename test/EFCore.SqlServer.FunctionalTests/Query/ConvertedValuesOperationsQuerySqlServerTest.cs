@@ -325,6 +325,48 @@ WHERE [o].[WrappedText] LIKE N'N3%'
 """);
     }
 
+    public override async Task Sum_price_stored_as_cents()
+    {
+        await base.Sum_price_stored_as_cents();
+
+        AssertSql();
+    }
+
+    public override async Task Where_price_stored_as_cents_times_two_greater_than_constant()
+    {
+        await base.Where_price_stored_as_cents_times_two_greater_than_constant();
+
+        AssertSql();
+    }
+
+    public override async Task Where_price_stored_as_cents_greater_than_parameter_compares_provider_values()
+    {
+        await base.Where_price_stored_as_cents_greater_than_parameter_compares_provider_values();
+
+        AssertSql();
+    }
+
+    public override async Task Where_price_stored_as_cents_greater_than_computed_value()
+    {
+        await base.Where_price_stored_as_cents_greater_than_computed_value();
+
+        AssertSql();
+    }
+
+    public override async Task Where_code_stored_in_lower_case_StartsWith()
+    {
+        await base.Where_code_stored_in_lower_case_StartsWith();
+
+        AssertSql();
+    }
+
+    public override async Task Where_code_stored_in_lower_case_equal_to_constant_compares_provider_values()
+    {
+        await base.Where_code_stored_in_lower_case_equal_to_constant_compares_provider_values();
+
+        AssertSql();
+    }
+
     [Fact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
