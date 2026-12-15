@@ -44,7 +44,14 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     // number that is stored as another type of number is computed with as it is. Where the provider cannot convert the
     // provider value it is returned as it is, which is what was computed with before converters said anything about their
     // provider values.
-    private SqlExpression ConvertToComputable(SqlExpression expression)
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    [EntityFrameworkInternal]
+    public virtual SqlExpression ConvertToComputable(SqlExpression expression)
         => expression.TypeMapping is { ProviderValueSemantics.Format: not null }
             && TryConvertFromProviderValue(expression, logConversion: false) is { } unconverted
                 ? unconverted
