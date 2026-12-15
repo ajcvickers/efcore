@@ -10,8 +10,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
 {
     // An expression that is the value converter's own conversion to the provider, applied to a value-converted value, is the
     // provider value itself: the Ticks of a DateTime that is stored as its ticks, or the member of a wrapper type that is stored
-    // as what it wraps. It needs no translation of the member or method, and it is the column as it is stored. A conversion
-    // that uses the context is never matched, since no expression in a query contains the parameter that stands for it.
+    // as what it wraps. It needs no translation of the member or method, and it is the column as it is stored.
     private bool TryBindToProviderValue(
         Expression node,
         Expression? operand,
@@ -20,7 +19,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     {
         if (operand is not null
             && translatedOperand is SqlExpression { TypeMapping: { Converter: { ConvertsNulls: false } converter } typeMapping } sqlOperand
-            && converter.ConvertToProviderExpression is { Parameters: [var parameter, _], Body: var body }
+            && converter.ConvertToProviderExpression is { Parameters: [var parameter], Body: var body }
             && body.NodeType == node.NodeType
             && body.Type == node.Type
             && parameter.Type == operand.Type
@@ -33,4 +32,67 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         providerValue = null;
         return false;
     }
+
+    // The type mapping of what a value-converted value is stored as, with no value converter.
+    private RelationalTypeMapping? FindProviderTypeMapping(RelationalTypeMapping convertedTypeMapping)
+        => Dependencies.TypeMappingSource.FindMapping(
+            convertedTypeMapping.Converter!.ProviderClrType, convertedTypeMapping.StoreType, unicode: convertedTypeMapping.IsUnicode,
+            size: convertedTypeMapping.Size);
+
+    // Makes a value that a member, a method, a cast, arithmetic or a sum is to compute with the model value: where it is value-
+    // converted to another kind of value, the result is the value as the database would hold it with no value converter. A
+    // number that is stored as another type of number is computed with as it is. Where the provider cannot convert the
+    // provider value it is returned as it is, which is what was computed with before converters said anything about their
+    // provider values.
+    private SqlExpression ConvertToComputable(SqlExpression expression)
+        => expression.TypeMapping is { ProviderValueSemantics.Format: not null }
+            && TryConvertFromProviderValue(expression, logConversion: false) is { } unconverted
+                ? unconverted
+                : expression;
+
+    // The operands of a method that the method computes with. An operand that the method is declared to take as any type, as
+    // EF.Functions.Collate does, is passed through to the database as it is. So are those of a function that the model maps,
+    // which is declared in terms of what the database holds.
+    private void ConvertToComputable(MethodInfo method, ref SqlExpression? instance, List<SqlExpression> arguments)
+    {
+        if (_model.FindDbFunction(method) is not null)
+        {
+            return;
+        }
+
+        // The text of an enum is translated from either form by the translator, and the text of anything else that is stored
+        // as text is that text.
+        if (instance is not null
+            && !(method.Name == nameof(ToString)
+                && (instance.Type.UnwrapNullableType().IsEnum
+                    || instance.TypeMapping?.Converter?.ProviderClrType.UnwrapNullableType() == typeof(string))))
+        {
+            instance = ConvertToComputable(instance);
+        }
+
+        var parameters = (method.IsGenericMethod ? method.GetGenericMethodDefinition() : method).GetParameters();
+
+        // Arguments that are not translated as scalars, such as the source of an aggregate, are not in the list.
+        if (parameters.Length != arguments.Count)
+        {
+            return;
+        }
+
+        for (var i = 0; i < arguments.Count; i++)
+        {
+            var parameterType = parameters[i].ParameterType;
+            if (!parameterType.IsGenericParameter
+                && parameterType != typeof(object))
+            {
+                arguments[i] = ConvertToComputable(arguments[i]);
+            }
+        }
+    }
+
+    private static bool IsArithmetic(ExpressionType operatorType, Type type)
+        => operatorType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide
+                or ExpressionType.Modulo
+            || operatorType is ExpressionType.And or ExpressionType.Or or ExpressionType.ExclusiveOr or ExpressionType.LeftShift
+                or ExpressionType.RightShift
+            && type.UnwrapNullableType() != typeof(bool);
 }

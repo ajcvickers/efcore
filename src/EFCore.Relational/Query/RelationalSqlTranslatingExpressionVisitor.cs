@@ -819,7 +819,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         return (TranslationFailed(node.Expression, inner, out var sqlInnerExpression)
                 ? QueryCompilationContext.NotTranslatedExpression
                 : Dependencies.MemberTranslatorProvider.Translate(
-                    sqlInnerExpression, member, node.Type, _queryCompilationContext.Logger))
+                    sqlInnerExpression is null ? null : ConvertToComputable(sqlInnerExpression), member, node.Type,
+                    _queryCompilationContext.Logger))
             ?? QueryCompilationContext.NotTranslatedExpression;
     }
 
@@ -1156,28 +1157,13 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         }
         else if (enumerableExpression is null)
         {
-            // The conversion is a method of the value that takes nothing else, or a static method that takes only the value, as
-            // an extension method does. A function that the model maps is what the model says it is.
-            var (conversionOperand, translatedConversionOperand) = (node.Object, node.Arguments, scalarArguments) switch
+            if (scalarArguments.Count == 0
+                && TryBindToProviderValue(node, node.Object, sqlObject, out var providerValue))
             {
-                ({ } instance, [], []) => (instance, sqlObject),
-                (null, [var argument], [var translatedArgument]) => (argument, translatedArgument),
-                _ => default((Expression?, SqlExpression?))
-            };
-
-            if (TryBindToProviderValue(node, conversionOperand, translatedConversionOperand, out var providerValue)
-                && _model.FindDbFunction(method) is null)
-            {
-                // The text of an enum is first left to its translator, which knows the enum converters of EF Core and how
-                // long the text can be.
-                if (method.Name != nameof(ToString)
-                    || node.Object?.Type.UnwrapNullableType().IsEnum != true)
-                {
-                    return providerValue;
-                }
-
-                providerValueOfEnumText = providerValue;
+                return providerValue;
             }
+
+            ConvertToComputable(method, ref sqlObject, scalarArguments);
         }
 
         RefusedGroupingAggregate? refusedGroupingAggregate = null;
@@ -1382,7 +1368,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
 
             case ExpressionType.Negate:
             case ExpressionType.NegateChecked:
-                return _sqlExpressionFactory.Negate(sqlOperand!);
+                return _sqlExpressionFactory.Negate(ConvertToComputable(sqlOperand!));
 
             case ExpressionType.Convert:
             case ExpressionType.ConvertChecked:
@@ -1400,7 +1386,9 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 if (node.Type == typeof(object)
                     || Dependencies.TypeMappingSource.FindMapping(node.Type, Dependencies.Model) != null)
                 {
-                    sqlOperand = _sqlExpressionFactory.ApplyDefaultTypeMapping(sqlOperand);
+                    // A cast to object is how a query asks for the provider value as it is.
+                    sqlOperand = _sqlExpressionFactory.ApplyDefaultTypeMapping(
+                        node.Type == typeof(object) ? sqlOperand : ConvertToComputable(sqlOperand!));
 
                     return _sqlExpressionFactory.Convert(sqlOperand!, node.Type);
                 }
@@ -1971,6 +1959,10 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 && (method.DeclaringType == typeof(Queryable) || method.DeclaringType == typeof(Enumerable)))
             {
                 selector = ConvertToOrderable(sqlSelector);
+            }
+            else if (method.Name is nameof(Queryable.Sum) or nameof(Queryable.Average))
+            {
+                selector = ConvertToComputable(sqlSelector);
             }
             else if (enumerableExpression.IsDistinct)
             {
