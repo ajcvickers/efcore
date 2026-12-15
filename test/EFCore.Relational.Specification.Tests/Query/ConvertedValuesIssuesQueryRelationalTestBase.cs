@@ -150,14 +150,19 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
         => AssertTranslationFailed(
             () => AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.AllowedTenants.Contains("b")).Select(e => e.Id)));
 
-    // Not fixed: the other side is the converter's own conversion from the provider, applied to a value that the database computes.
-    // The conversion to the provider is recognised where it is applied to a converted value; this is the reverse, which is not.
+    // The other side is the converter's own conversion from the provider, applied to a value that the database computes: that
+    // value is what the column is compared with.
     [Fact]
     public virtual Task Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value()
-        => AssertTranslationFailed(
-            () => AssertQueryScalar(
-                ss => ss.Set<IssuesEntity>().Where(e => e.SomeInstant > Instant.FromDateTimeUtc(DateTime.UtcNow.AddDays(-2)))
-                    .Select(e => e.Id)));
+        => AssertQueryScalar(
+            ss => ss.Set<IssuesEntity>().Where(e => e.SomeInstant > Instant.FromDateTimeUtc(DateTime.UtcNow.AddDays(-2)))
+                .Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Issue_15646_custom_type_made_from_database_value_less_than_or_equal_to_custom_type_as_DateTime()
+        => AssertQueryScalar(
+            ss => ss.Set<IssuesEntity>().Where(e => Instant.FromDateTimeUtc(DateTime.UtcNow.AddDays(-2)) <= e.SomeInstant)
+                .Select(e => e.Id));
 
     // The conversion to the provider is the column, which is compared with what the database computes.
     [Fact]

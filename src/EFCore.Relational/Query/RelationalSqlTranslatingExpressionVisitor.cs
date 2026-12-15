@@ -425,6 +425,13 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         var visitedLeft = Visit(left);
         var visitedRight = Visit(right);
 
+        if (node.NodeType is ExpressionType.Equal or ExpressionType.NotEqual or ExpressionType.LessThan
+            or ExpressionType.LessThanOrEqual or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual)
+        {
+            visitedRight = TryBindFromProviderValue(right, visitedRight, visitedLeft) ?? visitedRight;
+            visitedLeft = TryBindFromProviderValue(left, visitedLeft, visitedRight) ?? visitedLeft;
+        }
+
         if (node.NodeType is ExpressionType.Equal or ExpressionType.NotEqual
             // Visited expression could be null, We need to pass MemberInitExpression
             && TryRewriteStructuralTypeEquality(
