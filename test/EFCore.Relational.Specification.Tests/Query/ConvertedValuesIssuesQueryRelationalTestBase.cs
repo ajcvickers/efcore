@@ -331,14 +331,13 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
         return AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.When.DateTime.AddHours(1) > value).Select(e => e.Id));
     }
 
-    // Not fixed: ToString is what the converter stores, but ToString is left to the translators, which have none for this type.
+    // ToString is what the converter stores, so it is the column.
     [Fact]
     public virtual Task Issue_33827_ToString_of_struct_as_string_Contains()
     {
         var search = "r3@";
 
-        return AssertTranslationFailed(
-            () => AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.Email.ToString().Contains(search)).Select(e => e.Id)));
+        return AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.Email.ToString().Contains(search)).Select(e => e.Id));
     }
 
     // A cast to object asks for the value as it is stored.
@@ -352,11 +351,10 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
             ss => ss.Set<IssuesEntity>().Where(e => e.Email.ToString().Contains(search)).Select(e => e.Id));
     }
 
-    // Not fixed: ToString is what the converter stores, but ToString is left to the translators, which have none for this type.
+    // ToString is what the converter stores, so it is the column.
     [Fact]
     public virtual Task Issue_37202_ToString_of_Version_as_string_Contains()
-        => AssertTranslationFailed(
-            () => AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.Version.ToString().Contains("1.0")).Select(e => e.Id)));
+        => AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.Version.ToString().Contains("1.0")).Select(e => e.Id));
 
     #endregion
 

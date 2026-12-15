@@ -561,7 +561,14 @@ WHERE rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%f', "i"."When", CAST(1.0 AS TEXT) ||
     {
         await base.Issue_33827_ToString_of_struct_as_string_Contains();
 
-        AssertSql();
+        AssertSql(
+            """
+@search='r3@' (Size = 3)
+
+SELECT "i"."Id"
+FROM "IssuesEntity" AS "i"
+WHERE instr("i"."Email", @search) > 0
+""");
     }
 
     public override async Task Issue_33827_struct_as_string_cast_to_object_Contains()
@@ -582,7 +589,12 @@ WHERE instr("i"."Email", @search) > 0
     {
         await base.Issue_37202_ToString_of_Version_as_string_Contains();
 
-        AssertSql();
+        AssertSql(
+            """
+SELECT "i"."Id"
+FROM "IssuesEntity" AS "i"
+WHERE instr("i"."Version", '1.0') > 0
+""");
     }
 
     public override async Task Issue_13910_DateTime_as_OADate_less_than_Now_undeclared()
