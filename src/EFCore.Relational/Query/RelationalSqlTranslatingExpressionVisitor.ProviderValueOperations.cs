@@ -55,7 +55,9 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     // which is declared in terms of what the database holds.
     private void ConvertToComputable(MethodInfo method, ref SqlExpression? instance, List<SqlExpression> arguments)
     {
-        if (_model.FindDbFunction(method) is not null)
+        // Equals is a comparison, which is made with the provider values where they compare as the model values do.
+        if (_model.FindDbFunction(method) is not null
+            || method.Name == nameof(Equals))
         {
             return;
         }
