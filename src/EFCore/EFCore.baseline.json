@@ -14949,6 +14949,17 @@
       ]
     },
     {
+      "Type": "interface Microsoft.EntityFrameworkCore.Storage.ValueConversion.IProviderValueExpressionFormat",
+      "Properties": [
+        {
+          "Member": "System.Linq.Expressions.LambdaExpression ConvertFromProviderExpression { get; }"
+        },
+        {
+          "Member": "System.Linq.Expressions.LambdaExpression? ConvertToProviderExpression { get; }"
+        }
+      ]
+    },
+    {
       "Type": "interface Microsoft.EntityFrameworkCore.Query.IQueryableMethodTranslatingExpressionVisitorFactory",
       "Methods": [
         {
@@ -20249,21 +20260,18 @@
       ]
     },
     {
-      "Type": "class Microsoft.EntityFrameworkCore.Diagnostics.ProviderValueConversionEventData : Microsoft.EntityFrameworkCore.Diagnostics.EventData",
+      "Type": "class Microsoft.EntityFrameworkCore.Storage.ValueConversion.ProviderValueExpressionFormat<TModel, TProvider> : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ProviderValueFormat, Microsoft.EntityFrameworkCore.Storage.ValueConversion.IProviderValueExpressionFormat",
       "Methods": [
         {
-          "Member": "ProviderValueConversionEventData(Microsoft.EntityFrameworkCore.Diagnostics.EventDefinitionBase eventDefinition, System.Func<Microsoft.EntityFrameworkCore.Diagnostics.EventDefinitionBase, Microsoft.EntityFrameworkCore.Diagnostics.EventData, string> messageGenerator, Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter valueConverter, System.Linq.Expressions.Expression expression, Microsoft.EntityFrameworkCore.Metadata.IProperty? property);"
+          "Member": "ProviderValueExpressionFormat(System.Linq.Expressions.Expression<System.Func<TProvider, TModel>> convertFromProviderExpression, System.Linq.Expressions.Expression<System.Func<TModel, TProvider>>? convertToProviderExpression = null);"
         }
       ],
       "Properties": [
         {
-          "Member": "virtual System.Linq.Expressions.Expression Expression { get; }"
+          "Member": "virtual System.Linq.Expressions.Expression<System.Func<TProvider, TModel>> ConvertFromProviderExpression { get; }"
         },
         {
-          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.IProperty? Property { get; }"
-        },
-        {
-          "Member": "virtual Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter ValueConverter { get; }"
+          "Member": "virtual System.Linq.Expressions.Expression<System.Func<TModel, TProvider>>? ConvertToProviderExpression { get; }"
         }
       ]
     },
