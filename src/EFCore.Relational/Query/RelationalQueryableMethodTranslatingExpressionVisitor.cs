@@ -3362,7 +3362,7 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
             return null;
         }
 
-        ((SelectExpression)source.QueryExpression).ApplyPredicate(translation);
+        ((SelectExpression)source.QueryExpression).ApplyPredicate(_sqlTranslator.ConvertToCondition(translation));
 
         return source;
     }

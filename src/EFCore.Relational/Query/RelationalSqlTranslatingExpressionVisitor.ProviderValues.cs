@@ -177,6 +177,11 @@ public partial class RelationalSqlTranslatingExpressionVisitor
 
             (left, right) = AlignProviderValues(left, right, ordering);
         }
+        else if (operatorType is ExpressionType.AndAlso or ExpressionType.OrElse)
+        {
+            left = ConvertToCondition(left);
+            right = ConvertToCondition(right);
+        }
         else if (IsArithmetic(operatorType, left.Type))
         {
             left = ConvertToComputable(left);

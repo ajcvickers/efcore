@@ -43,7 +43,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     // converted to another kind of value, the result is the value as the database would hold it with no value converter. A
     // number that is stored as another type of number is computed with as it is. Where the provider cannot convert the
     // provider value it is returned as it is, which is what was computed with before converters said anything about their
-    // provider values.
+    // provider values. The result can be wrong, hence the warning where the converter does say something.
     /// <summary>
     ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
     ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
@@ -52,9 +52,40 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     /// </summary>
     [EntityFrameworkInternal]
     public virtual SqlExpression ConvertToComputable(SqlExpression expression)
-        => expression.TypeMapping is { ProviderValueSemantics.Format: not null }
-            && TryConvertFromProviderValue(expression, logConversion: false) is { } unconverted
-                ? unconverted
+    {
+        if (expression.TypeMapping is not { ProviderValueSemantics: not null, Converter: { } converter }
+            || IsStoredAsItsNumber(expression)
+            || IsDefaultConversion(converter))
+        {
+            return expression;
+        }
+
+        if (TranslateFromProviderValue(expression) is { } unconverted)
+        {
+            return unconverted;
+        }
+
+        _queryCompilationContext.Logger.ProviderValueUsedInQueryWarning(converter, expression, FindConvertedProperty(expression));
+
+        return expression;
+    }
+
+    // Makes a value-converted bool that is used as a condition by itself, with nothing to compare it with, the model value.
+    // Such a condition is otherwise tested as a comparison with the provider value of true, which is right only where the
+    // provider values are equal as the model values are. Where they are not and the provider cannot convert the provider value,
+    // it is returned as it is, with the warning.
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    [EntityFrameworkInternal]
+    public virtual SqlExpression ConvertToCondition(SqlExpression expression)
+        => expression is ColumnExpression or JsonScalarExpression or SqlFunctionExpression
+            && expression.Type.UnwrapNullableType() == typeof(bool)
+            && !ProviderValueCompares(expression, ordering: false)
+                ? ConvertFromProviderValue(expression)
                 : expression;
 
     // The operands of a method that the method computes with. An operand that the method is declared to take as any type, as
