@@ -1752,6 +1752,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 return false;
             }
 
+            predicate = ConvertToCondition(predicate);
+
             if (isAll)
             {
                 // All(p) is "no row fails p". A row fails where p is false or NULL, so the marker is NULL exactly where p
@@ -2336,7 +2338,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
 
     private EnumerableExpression? ProcessPredicate(EnumerableExpression enumerableExpression, LambdaExpression lambdaExpression)
         => TranslateAggregateArgument(RemapLambda(enumerableExpression, lambdaExpression)) is SqlExpression predicate
-            ? enumerableExpression.ApplyPredicate(predicate)
+            ? enumerableExpression.ApplyPredicate(ConvertToCondition(predicate))
             : null;
 
     private static Expression TryRemoveImplicitConvert(Expression expression)

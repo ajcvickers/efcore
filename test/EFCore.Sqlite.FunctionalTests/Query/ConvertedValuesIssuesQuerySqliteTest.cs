@@ -440,6 +440,28 @@ END
 """);
     }
 
+    public override async Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_grouping_aggregates()
+    {
+        await base.Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_grouping_aggregates();
+
+        AssertSql(
+            """
+SELECT "i0"."Key", COUNT(CASE
+    WHEN "i0"."IsEligibleDeclared" >= 18 THEN 1
+END) AS "Count", COUNT(CASE
+    WHEN "i0"."IsEligibleDeclared" >= 18 THEN 1
+END) > 0 AS "Any", COUNT(CASE
+    WHEN "i0"."IsEligibleDeclared" >= 18 THEN NULL
+    ELSE 1
+END) = 0 AS "All"
+FROM (
+    SELECT "i"."IsEligibleDeclared", "i"."Id" % 2 AS "Key"
+    FROM "IssuesEntity" AS "i"
+) AS "i0"
+GROUP BY "i0"."Key"
+""");
+    }
+
     public override async Task Issue_30197_value_object_member_equal_to_parameter_of_underlying_type()
     {
         await base.Issue_30197_value_object_member_equal_to_parameter_of_underlying_type();

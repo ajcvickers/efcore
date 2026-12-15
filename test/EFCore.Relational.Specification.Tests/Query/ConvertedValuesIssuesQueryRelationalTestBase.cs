@@ -265,6 +265,21 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
                 .Select(e => e.Id));
 
     [Fact]
+    public virtual Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_grouping_aggregates()
+        => AssertQuery(
+            ss => ss.Set<IssuesEntity>()
+                .GroupBy(e => e.Id % 2)
+                .Select(
+                    g => new
+                    {
+                        g.Key,
+                        Count = g.Count(e => e.IsEligibleDeclared),
+                        Any = g.Any(e => e.IsEligibleDeclared),
+                        All = g.All(e => e.IsEligibleDeclared)
+                    }),
+            elementSorter: e => e.Key);
+
+    [Fact]
     public virtual Task Issue_30197_value_object_member_equal_to_parameter_of_underlying_type()
     {
         var title = "T200";

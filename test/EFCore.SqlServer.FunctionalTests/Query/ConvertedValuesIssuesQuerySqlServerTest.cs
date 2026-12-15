@@ -441,6 +441,31 @@ END = CAST(1 AS bit)
 """);
     }
 
+    public override async Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_grouping_aggregates()
+    {
+        await base.Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_grouping_aggregates();
+
+        AssertSql(
+            """
+SELECT [i0].[Key], COUNT(CASE
+    WHEN [i0].[IsEligibleDeclared] >= 18 THEN 1
+END) AS [Count], CASE
+    WHEN COUNT_BIG(CASE
+        WHEN [i0].[IsEligibleDeclared] >= 18 THEN 1
+    END) > CAST(0 AS bigint) THEN CAST(1 AS bit)
+    ELSE CAST(0 AS bit)
+END AS [Any], ~CAST(COUNT_BIG(CASE
+    WHEN [i0].[IsEligibleDeclared] >= 18 THEN NULL
+    ELSE 1
+END) ^ CAST(0 AS bigint) AS bit) AS [All]
+FROM (
+    SELECT [i].[IsEligibleDeclared], [i].[Id] % 2 AS [Key]
+    FROM [IssuesEntity] AS [i]
+) AS [i0]
+GROUP BY [i0].[Key]
+""");
+    }
+
     public override async Task Issue_30197_value_object_member_equal_to_parameter_of_underlying_type()
     {
         await base.Issue_30197_value_object_member_equal_to_parameter_of_underlying_type();
