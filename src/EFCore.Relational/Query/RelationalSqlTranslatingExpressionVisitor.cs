@@ -1126,7 +1126,9 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         }
         else if (enumerableExpression is null)
         {
+            // The text of a value is left to the translators, which know how long it can be.
             if (scalarArguments.Count == 0
+                && method.Name != nameof(ToString)
                 && TryBindToProviderValue(node, node.Object, sqlObject, out var providerValue))
             {
                 return providerValue;
