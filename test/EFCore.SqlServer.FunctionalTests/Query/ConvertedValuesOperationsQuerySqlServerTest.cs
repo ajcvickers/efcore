@@ -25,7 +25,7 @@ SELECT CASE [o].[EnumAsString]
     WHEN N'Alpha' THEN 1
     WHEN N'Mike' THEN 2
     WHEN N'Bravo' THEN 10
-    ELSE CAST([o].[EnumAsString] AS int)
+    ELSE TRY_CONVERT(int, [o].[EnumAsString])
 END
 FROM [OperationsEntity] AS [o]
 ORDER BY [o].[Id]
@@ -45,7 +45,7 @@ WHERE CAST(CASE [o].[EnumAsString]
     WHEN N'Alpha' THEN 1
     WHEN N'Mike' THEN 2
     WHEN N'Bravo' THEN 10
-    ELSE CAST([o].[EnumAsString] AS int)
+    ELSE TRY_CONVERT(int, [o].[EnumAsString])
 END AS bigint) + CAST(1 AS bigint) > CAST(2 AS bigint)
 """);
     }
@@ -82,7 +82,7 @@ WHERE [o].[EnumAsString] LIKE N'M%'
             """
 SELECT [o].[Id]
 FROM [OperationsEntity] AS [o]
-WHERE CAST([o].[IntAsString] AS int) + 1 > 10
+WHERE TRY_CONVERT(int, [o].[IntAsString]) + 1 > 10
 """);
     }
 
@@ -92,7 +92,7 @@ WHERE CAST([o].[IntAsString] AS int) + 1 > 10
 
         AssertSql(
             """
-SELECT CAST([o].[IntAsString] AS int) * [o].[Id]
+SELECT TRY_CONVERT(int, [o].[IntAsString]) * [o].[Id]
 FROM [OperationsEntity] AS [o]
 ORDER BY [o].[Id]
 """);
@@ -106,7 +106,7 @@ ORDER BY [o].[Id]
             """
 SELECT [o].[Id]
 FROM [OperationsEntity] AS [o]
-WHERE -CAST([o].[IntAsString] AS int) > 0
+WHERE -TRY_CONVERT(int, [o].[IntAsString]) > 0
 """);
     }
 
@@ -118,7 +118,7 @@ WHERE -CAST([o].[IntAsString] AS int) > 0
             """
 SELECT [o].[Id]
 FROM [OperationsEntity] AS [o]
-WHERE ABS(CAST([o].[IntAsString] AS int)) = 5
+WHERE ABS(TRY_CONVERT(int, [o].[IntAsString])) = 5
 """);
     }
 
@@ -128,7 +128,7 @@ WHERE ABS(CAST([o].[IntAsString] AS int)) = 5
 
         AssertSql(
             """
-SELECT ISNULL(SUM(CAST([o].[IntAsString] AS int)), 0)
+SELECT ISNULL(SUM(TRY_CONVERT(int, [o].[IntAsString])), 0)
 FROM [OperationsEntity] AS [o]
 """);
     }
@@ -139,7 +139,7 @@ FROM [OperationsEntity] AS [o]
 
         AssertSql(
             """
-SELECT COALESCE(SUM(CAST([o].[DecimalAsString] AS decimal(30,5))), 0.0)
+SELECT COALESCE(SUM(TRY_CONVERT(decimal(30,5), [o].[DecimalAsString])), 0.0)
 FROM [OperationsEntity] AS [o]
 """);
     }
@@ -150,7 +150,7 @@ FROM [OperationsEntity] AS [o]
 
         AssertSql(
             """
-SELECT AVG(CAST(CAST([o].[IntAsString] AS int) AS float))
+SELECT AVG(CAST(TRY_CONVERT(int, [o].[IntAsString]) AS float))
 FROM [OperationsEntity] AS [o]
 """);
     }
@@ -161,7 +161,7 @@ FROM [OperationsEntity] AS [o]
 
         AssertSql(
             """
-SELECT [o].[Group] AS [Key], ISNULL(SUM(CAST([o].[IntAsString] AS int)), 0) AS [Sum]
+SELECT [o].[Group] AS [Key], ISNULL(SUM(TRY_CONVERT(int, [o].[IntAsString])), 0) AS [Sum]
 FROM [OperationsEntity] AS [o]
 GROUP BY [o].[Group]
 """);
@@ -329,42 +329,73 @@ WHERE [o].[WrappedText] LIKE N'N3%'
     {
         await base.Sum_price_stored_as_cents();
 
-        AssertSql();
+        AssertSql(
+            """
+SELECT ISNULL(SUM(CAST([o].[PriceAsCents] AS decimal(18,2)) / 100.0), 0.0)
+FROM [OperationsEntity] AS [o]
+""");
     }
 
     public override async Task Where_price_stored_as_cents_times_two_greater_than_constant()
     {
         await base.Where_price_stored_as_cents_times_two_greater_than_constant();
 
-        AssertSql();
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE (CAST([o].[PriceAsCents] AS decimal(18,2)) / 100.0) * 2.0 > 5.0
+""");
     }
 
     public override async Task Where_price_stored_as_cents_greater_than_parameter_compares_provider_values()
     {
         await base.Where_price_stored_as_cents_greater_than_parameter_compares_provider_values();
 
-        AssertSql();
+        AssertSql(
+            """
+@value='250'
+
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[PriceAsCents] > @value
+""");
     }
 
     public override async Task Where_price_stored_as_cents_greater_than_computed_value()
     {
         await base.Where_price_stored_as_cents_greater_than_computed_value();
 
-        AssertSql();
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[PriceAsCents] > CAST(CAST([o].[Id] * [o].[Id] AS decimal(18,2)) * 0.5 * 100.0 AS bigint)
+""");
     }
 
     public override async Task Where_code_stored_in_lower_case_StartsWith()
     {
         await base.Where_code_stored_in_lower_case_StartsWith();
 
-        AssertSql();
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE UPPER([o].[CodeAsLowerCase]) LIKE N'N2%' OR UPPER([o].[CodeAsLowerCase]) LIKE N'%N3%'
+""");
     }
 
     public override async Task Where_code_stored_in_lower_case_equal_to_constant_compares_provider_values()
     {
         await base.Where_code_stored_in_lower_case_equal_to_constant_compares_provider_values();
 
-        AssertSql();
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[CodeAsLowerCase] = N'n300'
+""");
     }
 
     [Fact]

@@ -195,7 +195,12 @@ WHERE [o].[Id] = 1
 
         Assert.NotNull(context.Set<EntityWithValueWrapper>().SingleOrDefault(e => e.Wrapper.Value == "foo"));
 
-        AssertSql();
+        AssertSql(
+            """
+SELECT TOP(2) [e].[Id], [e].[Wrapper]
+FROM [EntityWithValueWrapper] AS [e]
+WHERE [e].[Wrapper] = N'foo'
+""");
     }
 
     private void AssertSql(params string[] expected)

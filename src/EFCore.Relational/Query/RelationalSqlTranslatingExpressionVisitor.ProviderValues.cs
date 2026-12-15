@@ -28,6 +28,19 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         Type modelClrType,
         RelationalTypeMapping convertedTypeMapping)
     {
+        // The expression is translated with the stored value in place of its parameter. What it computes has the type mapping
+        // of the model type whether or not the facets of the stored value say anything about that.
+        if (format is IProviderValueExpressionFormat { ConvertFromProviderExpression: { Parameters: [var parameter], Body: var body } })
+        {
+            return FindProviderTypeMapping(convertedTypeMapping) is { } storedTypeMapping
+                && (FindUnconvertedTypeMapping(modelClrType, convertedTypeMapping)
+                    ?? Dependencies.TypeMappingSource.FindMapping(modelClrType)) is { } resultTypeMapping
+                    ? TranslateFormatExpression(
+                        parameter, body, new ClrTypeChangeExpression(providerValue, parameter.Type, storedTypeMapping),
+                        resultTypeMapping)
+                    : null;
+        }
+
         if (FindUnconvertedTypeMapping(modelClrType, convertedTypeMapping) is not { } unconvertedTypeMapping)
         {
             return null;
@@ -99,13 +112,6 @@ public partial class RelationalSqlTranslatingExpressionVisitor
                 SqlExpression StartsWith(char start)
                     => _sqlExpressionFactory.Like(
                         providerValue, _sqlExpressionFactory.Constant(start + "%", providerValue.TypeMapping));
-
-            // The expression is translated with the stored value in place of its parameter.
-            case IProviderValueExpressionFormat { ConvertFromProviderExpression: { Parameters: [var parameter], Body: var body } }
-                when FindProviderTypeMapping(convertedTypeMapping) is { } storedTypeMapping:
-                return TranslateFormatExpression(
-                    parameter, body, new ClrTypeChangeExpression(providerValue, parameter.Type, storedTypeMapping),
-                    unconvertedTypeMapping);
 
             // What a cast makes of text differs from one database to another, so a provider that has checked that its cast
             // reads the invariant format translates it. Until it does, the provider value is compared as it is.
