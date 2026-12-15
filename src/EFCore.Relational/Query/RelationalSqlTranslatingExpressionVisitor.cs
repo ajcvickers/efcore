@@ -616,7 +616,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             || TranslationFailed(node.IfTrue, ifTrue, out var sqlIfTrue)
             || TranslationFailed(node.IfFalse, ifFalse, out var sqlIfFalse)
                 ? QueryCompilationContext.NotTranslatedExpression
-                : _sqlExpressionFactory.Case([new CaseWhenClause(sqlTest!, sqlIfTrue!)], sqlIfFalse);
+                : _sqlExpressionFactory.Case([new CaseWhenClause(ConvertToCondition(sqlTest!), sqlIfTrue!)], sqlIfFalse);
     }
 
     /// <inheritdoc />
@@ -1366,7 +1366,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         switch (node.NodeType)
         {
             case ExpressionType.Not:
-                return _sqlExpressionFactory.Not(sqlOperand!);
+                return _sqlExpressionFactory.Not(node.Type == typeof(bool) ? ConvertToCondition(sqlOperand!) : sqlOperand!);
 
             case ExpressionType.Negate:
             case ExpressionType.NegateChecked:

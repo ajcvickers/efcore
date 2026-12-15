@@ -24,12 +24,21 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
         return AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.Status.ToString().StartsWith(search)).Select(e => e.Id));
     }
 
-    // Not fixed, and still wrong with no warning: a combination of flags is stored as a list of names, which the converter gives no
+    // Not fixed, and still wrong, with a warning: a combination of flags is stored as a list of names, which the converter gives no
     // format for, so the text is still what the bitwise AND is computed with.
     [Fact]
-    public virtual Task Issue_20094_flags_enum_as_string_HasFlag()
-        => AssertWrongResult(
-            es => es.Where(e => e.Permissions.HasFlag(IssuePermissions.Write)).OrderBy(e => e.Id).Select(e => e.Id));
+    public virtual async Task Issue_20094_flags_enum_as_string_HasFlag()
+    {
+        try
+        {
+            await AssertWrongResult(
+                es => es.Where(e => e.Permissions.HasFlag(IssuePermissions.Write)).OrderBy(e => e.Id).Select(e => e.Id));
+        }
+        finally
+        {
+            AssertLogged(CoreEventId.ProviderValueUsedInQueryWarning);
+        }
+    }
 
     [Fact]
     public virtual Task Issue_21956_enum_as_string_cast_to_another_enum_in_projection()
@@ -236,19 +245,24 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
     public virtual Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_undeclared()
         => AssertWrongResult(es => es.Where(e => e.IsEligibleUndeclared).OrderBy(e => e.Id).Select(e => e.Id));
 
-    // Still wrong with no warning: a converted bool that is the whole predicate is not a comparison, so it is not converted.
     [Fact]
     public virtual Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared()
-        => AssertWrongResult(es => es.Where(e => e.IsEligibleDeclared).OrderBy(e => e.Id).Select(e => e.Id));
+        => AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.IsEligibleDeclared).Select(e => e.Id));
 
     [Fact]
     public virtual Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_equal_to_true()
         => AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.IsEligibleDeclared == true).Select(e => e.Id));
 
-    // Still wrong with no warning: the operand of a NOT is not converted either.
     [Fact]
     public virtual Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_negated()
-        => AssertWrongResult(es => es.Where(e => !e.IsEligibleDeclared).OrderBy(e => e.Id).Select(e => e.Id));
+        => AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => !e.IsEligibleDeclared).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_conditions()
+        => AssertQueryScalar(
+            ss => ss.Set<IssuesEntity>()
+                .Where(e => (e.IsEligibleDeclared && e.Id > 1) || (e.IsEligibleDeclared ? e.Id == 1 : e.Id == 2))
+                .Select(e => e.Id));
 
     [Fact]
     public virtual Task Issue_30197_value_object_member_equal_to_parameter_of_underlying_type()
@@ -449,11 +463,15 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
     public virtual Task Issue_35515_decimal_string_minus_one_undeclared()
         => AssertQueryScalar(ss => ss.Set<IssuesEntity>().OrderBy(e => e.Id).Select(e => e.DecUndeclared - 1), assertOrder: true);
 
-    // Still wrong with no warning: the converter has no format to give, and the text is what is added to.
+    // Still wrong, with a warning: the converter has no format to give, and the text is what is added to.
     [Fact]
-    public virtual Task Issue_35515_hex_string_plus_zero_declared()
-        => AssertWrongResult(es => es.OrderBy(e => e.Id).Select(e => e.HexDeclared + 0),
-            10, 10, 0, 0, 9, 11);
+    public virtual async Task Issue_35515_hex_string_plus_zero_declared()
+    {
+        await AssertWrongResult(es => es.OrderBy(e => e.Id).Select(e => e.HexDeclared + 0),
+            HexTextPlusZeroInTheDatabase);
+
+        AssertLogged(CoreEventId.ProviderValueUsedInQueryWarning);
+    }
 
     // Still wrong with no warning where the converter says nothing.
     [Fact]

@@ -397,8 +397,7 @@ ORDER BY "i"."Id"
             """
 SELECT "i"."Id"
 FROM "IssuesEntity" AS "i"
-WHERE "i"."IsEligibleDeclared" = 1
-ORDER BY "i"."Id"
+WHERE "i"."IsEligibleDeclared" >= 18
 """);
     }
 
@@ -422,8 +421,22 @@ WHERE "i"."IsEligibleDeclared" >= 18
             """
 SELECT "i"."Id"
 FROM "IssuesEntity" AS "i"
-WHERE "i"."IsEligibleDeclared" = 0
-ORDER BY "i"."Id"
+WHERE "i"."IsEligibleDeclared" < 18
+""");
+    }
+
+    public override async Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_conditions()
+    {
+        await base.Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_conditions();
+
+        AssertSql(
+            """
+SELECT "i"."Id"
+FROM "IssuesEntity" AS "i"
+WHERE ("i"."IsEligibleDeclared" >= 18 AND "i"."Id" > 1) OR CASE
+    WHEN "i"."IsEligibleDeclared" >= 18 THEN "i"."Id" = 1
+    ELSE "i"."Id" = 2
+END
 """);
     }
 
