@@ -1,0 +1,346 @@
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+namespace Microsoft.EntityFrameworkCore.Query;
+
+#nullable disable
+
+public class ConvertedValuesOperationsQuerySqlServerTest : ConvertedValuesOperationsQueryRelationalTestBase<ConvertedValuesOperationsQuerySqlServerTest.ConvertedValuesOperationsQuerySqlServerFixture>
+{
+    public ConvertedValuesOperationsQuerySqlServerTest(ConvertedValuesOperationsQuerySqlServerFixture fixture, ITestOutputHelper testOutputHelper)
+        : base(fixture)
+    {
+        Fixture.TestSqlLoggerFactory.Clear();
+        Fixture.TestSqlLoggerFactory.SetTestOutputHelper(testOutputHelper);
+    }
+
+    public override async Task Select_enum_as_string_cast_to_int()
+    {
+        await base.Select_enum_as_string_cast_to_int();
+
+        AssertSql(
+            """
+SELECT CASE [o].[EnumAsString]
+    WHEN N'Zulu' THEN 0
+    WHEN N'Alpha' THEN 1
+    WHEN N'Mike' THEN 2
+    WHEN N'Bravo' THEN 10
+    ELSE CAST([o].[EnumAsString] AS int)
+END
+FROM [OperationsEntity] AS [o]
+ORDER BY [o].[Id]
+""");
+    }
+
+    public override async Task Where_enum_as_string_cast_to_long_plus_constant()
+    {
+        await base.Where_enum_as_string_cast_to_long_plus_constant();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE CAST(CASE [o].[EnumAsString]
+    WHEN N'Zulu' THEN 0
+    WHEN N'Alpha' THEN 1
+    WHEN N'Mike' THEN 2
+    WHEN N'Bravo' THEN 10
+    ELSE CAST([o].[EnumAsString] AS int)
+END AS bigint) + CAST(1 AS bigint) > CAST(2 AS bigint)
+""");
+    }
+
+    public override async Task Where_enum_as_string_ToString_is_the_provider_value()
+    {
+        await base.Where_enum_as_string_ToString_is_the_provider_value();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[EnumAsString] LIKE N'A%'
+""");
+    }
+
+    public override async Task Where_enum_as_string_cast_to_object_is_the_provider_value()
+    {
+        await base.Where_enum_as_string_cast_to_object_is_the_provider_value();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[EnumAsString] LIKE N'M%'
+""");
+    }
+
+    public override async Task Where_int_as_string_plus_constant()
+    {
+        await base.Where_int_as_string_plus_constant();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE CAST([o].[IntAsString] AS int) + 1 > 10
+""");
+    }
+
+    public override async Task Select_int_as_string_times_column()
+    {
+        await base.Select_int_as_string_times_column();
+
+        AssertSql(
+            """
+SELECT CAST([o].[IntAsString] AS int) * [o].[Id]
+FROM [OperationsEntity] AS [o]
+ORDER BY [o].[Id]
+""");
+    }
+
+    public override async Task Where_negated_int_as_string()
+    {
+        await base.Where_negated_int_as_string();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE -CAST([o].[IntAsString] AS int) > 0
+""");
+    }
+
+    public override async Task Where_Math_Abs_of_int_as_string()
+    {
+        await base.Where_Math_Abs_of_int_as_string();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE ABS(CAST([o].[IntAsString] AS int)) = 5
+""");
+    }
+
+    public override async Task Sum_int_as_string()
+    {
+        await base.Sum_int_as_string();
+
+        AssertSql(
+            """
+SELECT ISNULL(SUM(CAST([o].[IntAsString] AS int)), 0)
+FROM [OperationsEntity] AS [o]
+""");
+    }
+
+    public override async Task Sum_decimal_as_string_with_selector()
+    {
+        await base.Sum_decimal_as_string_with_selector();
+
+        AssertSql(
+            """
+SELECT COALESCE(SUM(CAST([o].[DecimalAsString] AS decimal(30,5))), 0.0)
+FROM [OperationsEntity] AS [o]
+""");
+    }
+
+    public override async Task Average_int_as_string()
+    {
+        await base.Average_int_as_string();
+
+        AssertSql(
+            """
+SELECT AVG(CAST(CAST([o].[IntAsString] AS int) AS float))
+FROM [OperationsEntity] AS [o]
+""");
+    }
+
+    public override async Task GroupBy_Sum_int_as_string()
+    {
+        await base.GroupBy_Sum_int_as_string();
+
+        AssertSql(
+            """
+SELECT [o].[Group] AS [Key], ISNULL(SUM(CAST([o].[IntAsString] AS int)), 0) AS [Sum]
+FROM [OperationsEntity] AS [o]
+GROUP BY [o].[Group]
+""");
+    }
+
+    public override async Task Where_DateTime_as_ticks_Year()
+    {
+        await base.Where_DateTime_as_ticks_Year();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE DATEPART(year, DATEADD(nanosecond, CAST([o].[DateTimeAsTicks] % CAST(10000000 AS bigint) AS int) * 100, DATEADD(second, CAST(([o].[DateTimeAsTicks] / CAST(10000000 AS bigint)) % CAST(86400 AS bigint) AS int), DATEADD(day, CAST([o].[DateTimeAsTicks] / CAST(864000000000 AS bigint) AS int), CAST('0001-01-01' AS datetime2))))) > 2021
+""");
+    }
+
+    public override async Task Select_DateTime_as_ticks_Month_and_Second()
+    {
+        await base.Select_DateTime_as_ticks_Month_and_Second();
+
+        AssertSql(
+            """
+SELECT [o].[Id], DATEPART(month, DATEADD(nanosecond, CAST([o].[DateTimeAsTicks] % CAST(10000000 AS bigint) AS int) * 100, DATEADD(second, CAST(([o].[DateTimeAsTicks] / CAST(10000000 AS bigint)) % CAST(86400 AS bigint) AS int), DATEADD(day, CAST([o].[DateTimeAsTicks] / CAST(864000000000 AS bigint) AS int), CAST('0001-01-01' AS datetime2))))) AS [Month], DATEPART(second, DATEADD(nanosecond, CAST([o].[DateTimeAsTicks] % CAST(10000000 AS bigint) AS int) * 100, DATEADD(second, CAST(([o].[DateTimeAsTicks] / CAST(10000000 AS bigint)) % CAST(86400 AS bigint) AS int), DATEADD(day, CAST([o].[DateTimeAsTicks] / CAST(864000000000 AS bigint) AS int), CAST('0001-01-01' AS datetime2))))) AS [Second]
+FROM [OperationsEntity] AS [o]
+""");
+    }
+
+    public override async Task Where_DateTime_as_ticks_AddDays_greater_than_parameter()
+    {
+        await base.Where_DateTime_as_ticks_AddDays_greater_than_parameter();
+
+        AssertSql(
+            """
+@value='2022-03-05T00:00:00.0000000'
+
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE DATEADD(day, CAST(1.0E0 AS int), DATEADD(nanosecond, CAST([o].[DateTimeAsTicks] % CAST(10000000 AS bigint) AS int) * 100, DATEADD(second, CAST(([o].[DateTimeAsTicks] / CAST(10000000 AS bigint)) % CAST(86400 AS bigint) AS int), DATEADD(day, CAST([o].[DateTimeAsTicks] / CAST(864000000000 AS bigint) AS int), CAST('0001-01-01' AS datetime2))))) > @value
+""");
+    }
+
+    public override async Task Where_DateTime_as_ticks_Ticks_is_the_provider_value()
+    {
+        await base.Where_DateTime_as_ticks_Ticks_is_the_provider_value();
+
+        AssertSql(
+            """
+@value='637765920000000000'
+
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[DateTimeAsTicks] > @value
+""");
+    }
+
+    public override async Task Where_DateTime_as_string_Year()
+    {
+        await base.Where_DateTime_as_string_Year();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE DATEPART(year, [o].[DateTimeAsString]) > 2021
+""");
+    }
+
+    public override async Task Sum_TimeSpan_as_ticks_Ticks()
+    {
+        await base.Sum_TimeSpan_as_ticks_Ticks();
+
+        AssertSql(
+            """
+SELECT ISNULL(SUM([o].[TimeSpanAsTicks]), CAST(0 AS bigint))
+FROM [OperationsEntity] AS [o]
+""");
+    }
+
+    public override async Task Where_TimeSpan_as_ticks_Ticks_greater_than_constant()
+    {
+        await base.Where_TimeSpan_as_ticks_Ticks_greater_than_constant();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[TimeSpanAsTicks] > CAST(864000000000 AS bigint)
+""");
+    }
+
+    public override async Task Where_TimeOnly_as_ticks_Hour()
+    {
+        await base.Where_TimeOnly_as_ticks_Hour();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE DATEPART(hour, CAST(DATEADD(nanosecond, CAST([o].[TimeOnlyAsTicks] % CAST(10000000 AS bigint) AS int) * 100, DATEADD(second, CAST(([o].[TimeOnlyAsTicks] / CAST(10000000 AS bigint)) % CAST(86400 AS bigint) AS int), DATEADD(day, CAST([o].[TimeOnlyAsTicks] / CAST(864000000000 AS bigint) AS int), CAST('0001-01-01' AS datetime2)))) AS time)) > 5
+""");
+    }
+
+    public override async Task Where_wrapper_member_is_the_provider_value()
+    {
+        await base.Where_wrapper_member_is_the_provider_value();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[Wrapped] > 300
+""");
+    }
+
+    public override async Task OrderBy_wrapper_member()
+    {
+        await base.OrderBy_wrapper_member();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+ORDER BY [o].[Wrapped] DESC
+""");
+    }
+
+    public override async Task Select_wrapper_member_plus_constant()
+    {
+        await base.Select_wrapper_member_plus_constant();
+
+        AssertSql(
+            """
+SELECT [o].[Wrapped] + 1
+FROM [OperationsEntity] AS [o]
+ORDER BY [o].[Id]
+""");
+    }
+
+    public override async Task Where_nullable_wrapper_member()
+    {
+        await base.Where_nullable_wrapper_member();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[NullableWrapped] > 300
+""");
+    }
+
+    public override async Task Where_wrapper_method_is_the_provider_value()
+    {
+        await base.Where_wrapper_method_is_the_provider_value();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[WrappedText] LIKE N'N3%'
+""");
+    }
+
+    [Fact]
+    public virtual void Check_all_tests_overridden()
+        => TestHelpers.AssertAllMethodsOverridden(GetType());
+
+    private void AssertSql(params string[] expected)
+        => Fixture.TestSqlLoggerFactory.AssertBaseline(expected);
+
+    public class ConvertedValuesOperationsQuerySqlServerFixture : ConvertedValuesOperationsQueryFixtureBase, ITestSqlLoggerFactory
+    {
+        public TestSqlLoggerFactory TestSqlLoggerFactory
+            => (TestSqlLoggerFactory)ListLoggerFactory;
+
+        protected override ITestStoreFactory TestStoreFactory
+            => SqlServerTestStoreFactory.Instance;
+
+        public override DbContextOptionsBuilder AddOptions(DbContextOptionsBuilder builder)
+            => SqlServerTestEnvironment.SetCompatibilityLevelFromEnvironment(base.AddOptions(builder));
+    }
+}

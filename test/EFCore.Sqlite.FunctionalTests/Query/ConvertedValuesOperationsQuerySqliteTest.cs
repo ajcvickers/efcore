@@ -1,0 +1,346 @@
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+namespace Microsoft.EntityFrameworkCore.Query;
+
+#nullable disable
+
+public class ConvertedValuesOperationsQuerySqliteTest : ConvertedValuesOperationsQueryRelationalTestBase<ConvertedValuesOperationsQuerySqliteTest.ConvertedValuesOperationsQuerySqliteFixture>
+{
+    public ConvertedValuesOperationsQuerySqliteTest(ConvertedValuesOperationsQuerySqliteFixture fixture, ITestOutputHelper testOutputHelper)
+        : base(fixture)
+    {
+        Fixture.TestSqlLoggerFactory.Clear();
+        Fixture.TestSqlLoggerFactory.SetTestOutputHelper(testOutputHelper);
+    }
+
+    public override async Task Select_enum_as_string_cast_to_int()
+    {
+        await base.Select_enum_as_string_cast_to_int();
+
+        AssertSql(
+            """
+SELECT CASE "o"."EnumAsString"
+    WHEN 'Zulu' THEN 0
+    WHEN 'Alpha' THEN 1
+    WHEN 'Mike' THEN 2
+    WHEN 'Bravo' THEN 10
+    ELSE CAST("o"."EnumAsString" AS INTEGER)
+END
+FROM "OperationsEntity" AS "o"
+ORDER BY "o"."Id"
+""");
+    }
+
+    public override async Task Where_enum_as_string_cast_to_long_plus_constant()
+    {
+        await base.Where_enum_as_string_cast_to_long_plus_constant();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE CASE "o"."EnumAsString"
+    WHEN 'Zulu' THEN 0
+    WHEN 'Alpha' THEN 1
+    WHEN 'Mike' THEN 2
+    WHEN 'Bravo' THEN 10
+    ELSE CAST("o"."EnumAsString" AS INTEGER)
+END + 1 > 2
+""");
+    }
+
+    public override async Task Where_enum_as_string_ToString_is_the_provider_value()
+    {
+        await base.Where_enum_as_string_ToString_is_the_provider_value();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."EnumAsString" LIKE 'A%'
+""");
+    }
+
+    public override async Task Where_enum_as_string_cast_to_object_is_the_provider_value()
+    {
+        await base.Where_enum_as_string_cast_to_object_is_the_provider_value();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."EnumAsString" LIKE 'M%'
+""");
+    }
+
+    public override async Task Where_int_as_string_plus_constant()
+    {
+        await base.Where_int_as_string_plus_constant();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE CAST("o"."IntAsString" AS INTEGER) + 1 > 10
+""");
+    }
+
+    public override async Task Select_int_as_string_times_column()
+    {
+        await base.Select_int_as_string_times_column();
+
+        AssertSql(
+            """
+SELECT CAST("o"."IntAsString" AS INTEGER) * "o"."Id"
+FROM "OperationsEntity" AS "o"
+ORDER BY "o"."Id"
+""");
+    }
+
+    public override async Task Where_negated_int_as_string()
+    {
+        await base.Where_negated_int_as_string();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE -CAST("o"."IntAsString" AS INTEGER) > 0
+""");
+    }
+
+    public override async Task Where_Math_Abs_of_int_as_string()
+    {
+        await base.Where_Math_Abs_of_int_as_string();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE abs(CAST("o"."IntAsString" AS INTEGER)) = 5
+""");
+    }
+
+    public override async Task Sum_int_as_string()
+    {
+        await base.Sum_int_as_string();
+
+        AssertSql(
+            """
+SELECT COALESCE(SUM(CAST("o"."IntAsString" AS INTEGER)), 0)
+FROM "OperationsEntity" AS "o"
+""");
+    }
+
+    public override async Task Sum_decimal_as_string_with_selector()
+    {
+        await base.Sum_decimal_as_string_with_selector();
+
+        AssertSql(
+            """
+SELECT COALESCE(ef_sum("o"."DecimalAsString" COLLATE "EF_DECIMAL"), '0.0')
+FROM "OperationsEntity" AS "o"
+""");
+    }
+
+    public override async Task Average_int_as_string()
+    {
+        await base.Average_int_as_string();
+
+        AssertSql(
+            """
+SELECT AVG(CAST(CAST("o"."IntAsString" AS INTEGER) AS REAL))
+FROM "OperationsEntity" AS "o"
+""");
+    }
+
+    public override async Task GroupBy_Sum_int_as_string()
+    {
+        await base.GroupBy_Sum_int_as_string();
+
+        AssertSql(
+            """
+SELECT "o"."Group" AS "Key", COALESCE(SUM(CAST("o"."IntAsString" AS INTEGER)), 0) AS "Sum"
+FROM "OperationsEntity" AS "o"
+GROUP BY "o"."Group"
+""");
+    }
+
+    public override async Task Where_DateTime_as_ticks_Year()
+    {
+        await base.Where_DateTime_as_ticks_Year();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE CAST(strftime('%Y', rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%S', "o"."DateTimeAsTicks" / 10000000 - 62135596800, 'unixepoch') || '.' || printf('%07d', "o"."DateTimeAsTicks" % 10000000), '0'), '.')) AS INTEGER) > 2021
+""");
+    }
+
+    public override async Task Select_DateTime_as_ticks_Month_and_Second()
+    {
+        await base.Select_DateTime_as_ticks_Month_and_Second();
+
+        AssertSql(
+            """
+SELECT "o"."Id", CAST(strftime('%m', rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%S', "o"."DateTimeAsTicks" / 10000000 - 62135596800, 'unixepoch') || '.' || printf('%07d', "o"."DateTimeAsTicks" % 10000000), '0'), '.')) AS INTEGER) AS "Month", CAST(strftime('%S', rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%S', "o"."DateTimeAsTicks" / 10000000 - 62135596800, 'unixepoch') || '.' || printf('%07d', "o"."DateTimeAsTicks" % 10000000), '0'), '.')) AS INTEGER) AS "Second"
+FROM "OperationsEntity" AS "o"
+""");
+    }
+
+    public override async Task Where_DateTime_as_ticks_AddDays_greater_than_parameter()
+    {
+        await base.Where_DateTime_as_ticks_AddDays_greater_than_parameter();
+
+        AssertSql(
+            """
+@value='2022-03-05T00:00:00.0000000' (DbType = DateTime)
+
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%f', rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%S', "o"."DateTimeAsTicks" / 10000000 - 62135596800, 'unixepoch') || '.' || printf('%07d', "o"."DateTimeAsTicks" % 10000000), '0'), '.'), CAST(1.0 AS TEXT) || ' days'), '0'), '.') > @value
+""");
+    }
+
+    public override async Task Where_DateTime_as_ticks_Ticks_is_the_provider_value()
+    {
+        await base.Where_DateTime_as_ticks_Ticks_is_the_provider_value();
+
+        AssertSql(
+            """
+@value='637765920000000000'
+
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."DateTimeAsTicks" > @value
+""");
+    }
+
+    public override async Task Where_DateTime_as_string_Year()
+    {
+        await base.Where_DateTime_as_string_Year();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE CAST(strftime('%Y', "o"."DateTimeAsString") AS INTEGER) > 2021
+""");
+    }
+
+    public override async Task Sum_TimeSpan_as_ticks_Ticks()
+    {
+        await base.Sum_TimeSpan_as_ticks_Ticks();
+
+        AssertSql(
+            """
+SELECT COALESCE(SUM("o"."TimeSpanAsTicks"), 0)
+FROM "OperationsEntity" AS "o"
+""");
+    }
+
+    public override async Task Where_TimeSpan_as_ticks_Ticks_greater_than_constant()
+    {
+        await base.Where_TimeSpan_as_ticks_Ticks_greater_than_constant();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."TimeSpanAsTicks" > 864000000000
+""");
+    }
+
+    public override async Task Where_TimeOnly_as_ticks_Hour()
+    {
+        await base.Where_TimeOnly_as_ticks_Hour();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE CAST(strftime('%H', strftime('%H:%M:%S', "o"."TimeOnlyAsTicks" / 10000000, 'unixepoch') || CASE
+    WHEN "o"."TimeOnlyAsTicks" % 10000000 = 0 THEN ''
+    ELSE '.' || printf('%07d', "o"."TimeOnlyAsTicks" % 10000000)
+END) AS INTEGER) > 5
+""");
+    }
+
+    public override async Task Where_wrapper_member_is_the_provider_value()
+    {
+        await base.Where_wrapper_member_is_the_provider_value();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."Wrapped" > 300
+""");
+    }
+
+    public override async Task OrderBy_wrapper_member()
+    {
+        await base.OrderBy_wrapper_member();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+ORDER BY "o"."Wrapped" DESC
+""");
+    }
+
+    public override async Task Select_wrapper_member_plus_constant()
+    {
+        await base.Select_wrapper_member_plus_constant();
+
+        AssertSql(
+            """
+SELECT "o"."Wrapped" + 1
+FROM "OperationsEntity" AS "o"
+ORDER BY "o"."Id"
+""");
+    }
+
+    public override async Task Where_nullable_wrapper_member()
+    {
+        await base.Where_nullable_wrapper_member();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."NullableWrapped" > 300
+""");
+    }
+
+    public override async Task Where_wrapper_method_is_the_provider_value()
+    {
+        await base.Where_wrapper_method_is_the_provider_value();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."WrappedText" LIKE 'N3%'
+""");
+    }
+
+    [Fact]
+    public virtual void Check_all_tests_overridden()
+        => TestHelpers.AssertAllMethodsOverridden(GetType());
+
+    private void AssertSql(params string[] expected)
+        => Fixture.TestSqlLoggerFactory.AssertBaseline(expected);
+
+    public class ConvertedValuesOperationsQuerySqliteFixture : ConvertedValuesOperationsQueryFixtureBase, ITestSqlLoggerFactory
+    {
+        public TestSqlLoggerFactory TestSqlLoggerFactory
+            => (TestSqlLoggerFactory)ListLoggerFactory;
+
+        protected override ITestStoreFactory TestStoreFactory
+            => SqliteTestStoreFactory.Instance;
+    }
+}

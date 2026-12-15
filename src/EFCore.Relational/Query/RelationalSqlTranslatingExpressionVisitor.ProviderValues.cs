@@ -144,6 +144,11 @@ public partial class RelationalSqlTranslatingExpressionVisitor
 
             (left, right) = AlignProviderValues(left, right, ordering);
         }
+        else if (IsArithmetic(operatorType, left.Type))
+        {
+            left = ConvertToComputable(left);
+            right = ConvertToComputable(right);
+        }
 
         return _sqlExpressionFactory.MakeBinary(operatorType, left, right, typeMapping: null);
 
@@ -708,7 +713,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         return expression;
     }
 
-    private SqlExpression? TryConvertFromProviderValue(SqlExpression expression)
+    private SqlExpression? TryConvertFromProviderValue(SqlExpression expression, bool logConversion = true)
     {
         var unconverted = TranslateFromProviderValue(expression);
         if (unconverted is not null)
@@ -735,6 +740,13 @@ public partial class RelationalSqlTranslatingExpressionVisitor
             is not { } unconverted)
         {
             return null;
+        }
+
+        // The warning is about an index that a comparison could have used.
+        if (logConversion
+            && FindConvertedProperty(expression) is { } property)
+        {
+            _queryCompilationContext.Logger.ProviderValueConvertedInQueryWarning(converter, expression, property);
         }
 
         return _sqlExpressionFactory.ApplyDefaultTypeMapping(unconverted);

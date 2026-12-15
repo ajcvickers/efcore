@@ -66,22 +66,66 @@ public class SqlServerSqlTranslatingExpressionVisitor(
         ProviderValueFormat format,
         Type modelClrType,
         RelationalTypeMapping convertedTypeMapping)
-        // TRY_CONVERT reads the invariant text of a number or a DateTimeOffset as the same value. Text that it cannot read, which
-        // the converter did not write, becomes a null where CAST would fail the query: 'NaN' and 'Infinity' for a floating-point
-        // number, or an enum name that is no longer one. 'NaN' and 'Infinity' are values that the converter writes, so for a
-        // floating-point number the result can be null where the text is not. Other types have not been checked.
-        => format == ProviderValueFormat.InvariantText
-            && (modelClrType.IsEnum ? modelClrType.GetEnumUnderlyingType() : modelClrType) is var valueType
-            && (valueType.IsNumeric() || valueType == typeof(DateTimeOffset))
-            && FindUnconvertedTypeMapping(modelClrType, convertedTypeMapping) is { } unconvertedTypeMapping
-                ? _sqlExpressionFactory.Function(
-                    "TRY_CONVERT",
-                    [_sqlExpressionFactory.Fragment(unconvertedTypeMapping.StoreType), providerValue],
-                    nullable: true,
-                    argumentsPropagateNullability: [false, valueType != typeof(double) && valueType != typeof(float)],
-                    modelClrType,
-                    unconvertedTypeMapping)
-                : base.TranslateFromProviderValue(providerValue, format, modelClrType, convertedTypeMapping);
+    {
+        if (FindUnconvertedTypeMapping(modelClrType, convertedTypeMapping) is { } unconvertedTypeMapping)
+        {
+            // A cast reads the invariant text of a number, a date and time, or a GUID as the same value.
+            if (format == ProviderValueFormat.InvariantText)
+            {
+                return _sqlExpressionFactory.Convert(providerValue, modelClrType, unconvertedTypeMapping);
+            }
+
+            // A time span can be longer than a day, which the time type cannot hold.
+            if (format == ProviderValueFormat.Ticks
+                && (modelClrType == typeof(DateTime) || modelClrType == typeof(TimeOnly)))
+            {
+                return TranslateFromTicks(providerValue, modelClrType, unconvertedTypeMapping);
+            }
+        }
+
+        return base.TranslateFromProviderValue(providerValue, format, modelClrType, convertedTypeMapping);
+    }
+
+    // DATEADD(nanosecond, t % 10000000 * 100, DATEADD(second, t / 10000000 % 86400, DATEADD(day, t / 864000000000, '0001-01-01')))
+    // DATEADD takes an int, so the ticks are added in three parts that each fit one.
+    private SqlExpression TranslateFromTicks(SqlExpression ticks, Type modelClrType, RelationalTypeMapping unconvertedTypeMapping)
+    {
+        var longTypeMapping = _typeMappingSource.FindMapping(typeof(long))!;
+        var intTypeMapping = _typeMappingSource.FindMapping(typeof(int))!;
+        var dateTimeTypeMapping = _typeMappingSource.FindMapping(typeof(DateTime))!;
+
+        SqlExpression result = _sqlExpressionFactory.Fragment("CAST('0001-01-01' AS datetime2)");
+        result = DateAdd("day", Part(864000000000L, modulus: null), result);
+        result = DateAdd("second", Part(10000000L, modulus: 86400L), result);
+        result = DateAdd(
+            "nanosecond",
+            _sqlExpressionFactory.Multiply(
+                _sqlExpressionFactory.Convert(
+                    _sqlExpressionFactory.Modulo(ticks, _sqlExpressionFactory.Constant(10000000L, longTypeMapping), longTypeMapping),
+                    typeof(int), intTypeMapping),
+                _sqlExpressionFactory.Constant(100, intTypeMapping), intTypeMapping),
+            result);
+
+        return modelClrType == typeof(DateTime)
+            ? new ClrTypeChangeExpression(result, modelClrType, unconvertedTypeMapping)
+            : _sqlExpressionFactory.Convert(result, modelClrType, unconvertedTypeMapping);
+
+        SqlExpression Part(long divisor, long? modulus)
+        {
+            SqlExpression part = _sqlExpressionFactory.Divide(ticks, _sqlExpressionFactory.Constant(divisor, longTypeMapping), longTypeMapping);
+            if (modulus is not null)
+            {
+                part = _sqlExpressionFactory.Modulo(part, _sqlExpressionFactory.Constant(modulus.Value, longTypeMapping), longTypeMapping);
+            }
+
+            return _sqlExpressionFactory.Convert(part, typeof(int), intTypeMapping);
+        }
+
+        SqlExpression DateAdd(string datePart, SqlExpression number, SqlExpression date)
+            => _sqlExpressionFactory.Function(
+                "DATEADD", [_sqlExpressionFactory.Fragment(datePart), number, date],
+                nullable: true, argumentsPropagateNullability: [false, true, true], typeof(DateTime), dateTimeTypeMapping);
+    }
 
     /// <summary>
     ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
