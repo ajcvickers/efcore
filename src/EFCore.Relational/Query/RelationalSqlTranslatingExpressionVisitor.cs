@@ -816,12 +816,24 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             return providerValue;
         }
 
-        return (TranslationFailed(node.Expression, inner, out var sqlInnerExpression)
-                ? QueryCompilationContext.NotTranslatedExpression
-                : Dependencies.MemberTranslatorProvider.Translate(
-                    sqlInnerExpression is null ? null : ConvertToComputable(sqlInnerExpression), member, node.Type,
-                    _queryCompilationContext.Logger))
-            ?? QueryCompilationContext.NotTranslatedExpression;
+        if (TranslationFailed(node.Expression, inner, out var sqlInnerExpression))
+        {
+            return QueryCompilationContext.NotTranslatedExpression;
+        }
+
+        var usedAsStored = new List<SqlExpression>();
+        var translation = Dependencies.MemberTranslatorProvider.Translate(
+            sqlInnerExpression is null ? null : ConvertToComputable(sqlInnerExpression, usedAsStored), member, node.Type,
+            _queryCompilationContext.Logger);
+
+        if (translation is null)
+        {
+            return QueryCompilationContext.NotTranslatedExpression;
+        }
+
+        LogUsedAsStored(usedAsStored);
+
+        return translation;
     }
 
     /// <inheritdoc />
@@ -1125,7 +1137,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             }
         }
 
-        SqlExpression? providerValueOfEnumText = null;
+        var usedAsStored = new List<SqlExpression>();
 
         // CompareTo and Compare are translated into comparisons of their two operands.
         if (enumerableExpression is null
@@ -1165,7 +1177,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 return providerValue;
             }
 
-            ConvertToComputable(method, ref sqlObject, scalarArguments);
+            ConvertToComputable(method, ref sqlObject, scalarArguments, usedAsStored);
         }
 
         RefusedGroupingAggregate? refusedGroupingAggregate = null;
@@ -1176,6 +1188,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
 
         if (translation != null)
         {
+            LogUsedAsStored(usedAsStored);
+
             return translation;
         }
 

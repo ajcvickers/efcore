@@ -39,7 +39,7 @@ public class TimeOnlyToStringConverter : StringTimeOnlyConverter<TimeOnly, strin
             ToString(),
             ToTimeOnly(),
             DefaultHints.With(mappingHints),
-            new ProviderValueSemantics(preservesEquality: true, preservesOrder: true))
+            new ProviderValueSemantics(preservesEquality: true, preservesOrder: true, ProviderValueFormat.InvariantText))
     {
     }
 
