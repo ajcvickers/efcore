@@ -33,11 +33,56 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         return false;
     }
 
-    // The type mapping of what a value-converted value is stored as, with no value converter.
-    private RelationalTypeMapping? FindProviderTypeMapping(RelationalTypeMapping convertedTypeMapping)
-        => Dependencies.TypeMappingSource.FindMapping(
-            convertedTypeMapping.Converter!.ProviderClrType, convertedTypeMapping.StoreType, unicode: convertedTypeMapping.IsUnicode,
-            size: convertedTypeMapping.Size);
+    // The reverse, for a value that is compared with a value-converted one and is not translated itself: where it is that
+    // converter's own conversion from the provider, applied to something that the database computes, it is a value whose
+    // provider value is what the conversion is applied to. A custom type made from the current time is such a value.
+    private SqlExpression? TryBindFromProviderValue(Expression node, Expression? translatedNode, Expression? translatedOther)
+    {
+        if (translatedNode is SqlExpression
+            || translatedOther is not SqlExpression { TypeMapping: { Converter: { ConvertsNulls: false } converter } typeMapping }
+            || converter.ConvertFromProviderExpression is not { Parameters: [var parameter], Body: var body }
+            || body.Type != node.Type
+            || FindProviderTypeMapping(typeMapping) is not { } providerTypeMapping)
+        {
+            return null;
+        }
+
+        var finder = new ProviderValueOperandFinder(parameter, body, node);
+        finder.Visit(node);
+
+        return finder.Operand is { } operand
+            && Visit(operand) is SqlExpression providerValue
+                ? new ClrTypeChangeExpression(
+                    _sqlExpressionFactory.ApplyTypeMapping(providerValue, providerTypeMapping), node.Type, typeMapping)
+                : null;
+    }
+
+    // Finds the outermost expression that the conversion is applied to, if the whole is the conversion of anything.
+    private sealed class ProviderValueOperandFinder(ParameterExpression parameter, Expression conversion, Expression whole)
+        : ExpressionVisitor
+    {
+        public Expression? Operand { get; private set; }
+
+        [return: NotNullIfNotNull(nameof(node))]
+        public override Expression? Visit(Expression? node)
+        {
+            if (Operand is not null
+                || node is null)
+            {
+                return node;
+            }
+
+            if (node != whole
+                && node.Type == parameter.Type
+                && ExpressionEqualityComparer.Instance.Equals(ReplacingExpressionVisitor.Replace(parameter, node, conversion), whole))
+            {
+                Operand = node;
+                return node;
+            }
+
+            return base.Visit(node);
+        }
+    }
 
     // Makes a value that a member, a method, a cast, arithmetic or a sum is to compute with the model value: where it is value-
     // converted to another kind of value, the result is the value as the database would hold it with no value converter. A

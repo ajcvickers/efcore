@@ -238,7 +238,24 @@ WHERE "i"."AllowedTenants" LIKE '%"b"%'
     {
         await base.Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value();
 
-        AssertSql();
+        AssertSql(
+            """
+SELECT "i"."Id"
+FROM "IssuesEntity" AS "i"
+WHERE "i"."SomeInstant" > rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%f', 'now', CAST(-2.0 AS TEXT) || ' days'), '0'), '.')
+""");
+    }
+
+    public override async Task Issue_15646_custom_type_made_from_database_value_less_than_or_equal_to_custom_type_as_DateTime()
+    {
+        await base.Issue_15646_custom_type_made_from_database_value_less_than_or_equal_to_custom_type_as_DateTime();
+
+        AssertSql(
+            """
+SELECT "i"."Id"
+FROM "IssuesEntity" AS "i"
+WHERE rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%f', 'now', CAST(-2.0 AS TEXT) || ' days'), '0'), '.') <= "i"."SomeInstant"
+""");
     }
 
     public override async Task Issue_15646_custom_type_as_DateTime_converted_to_provider_greater_than_database_value()
