@@ -399,8 +399,9 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         if (node.NodeType is ExpressionType.Equal or ExpressionType.NotEqual or ExpressionType.LessThan
             or ExpressionType.LessThanOrEqual or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual)
         {
-            visitedRight = TryBindFromProviderValue(right, visitedRight, visitedLeft) ?? visitedRight;
-            visitedLeft = TryBindFromProviderValue(left, visitedLeft, visitedRight) ?? visitedLeft;
+            var ordering = node.NodeType is not (ExpressionType.Equal or ExpressionType.NotEqual);
+            visitedRight = TryBindFromProviderValue(right, visitedRight, visitedLeft, ordering) ?? visitedRight;
+            visitedLeft = TryBindFromProviderValue(left, visitedLeft, visitedRight, ordering) ?? visitedLeft;
         }
 
         if (node.NodeType is ExpressionType.Equal or ExpressionType.NotEqual

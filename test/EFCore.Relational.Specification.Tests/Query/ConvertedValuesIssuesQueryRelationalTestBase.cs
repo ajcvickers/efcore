@@ -153,16 +153,25 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
     // The other side is the converter's own conversion from the provider, applied to a value that the database computes: that
     // value is what the column is compared with.
     [Fact]
-    public virtual Task Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value()
+    public virtual Task Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value_declared()
         => AssertQueryScalar(
-            ss => ss.Set<IssuesEntity>().Where(e => e.SomeInstant > Instant.FromDateTimeUtc(DateTime.UtcNow.AddDays(-2)))
+            ss => ss.Set<IssuesEntity>().Where(e => e.SomeInstantDeclared > Instant.FromDateTimeUtc(DateTime.UtcNow.AddDays(-2)))
                 .Select(e => e.Id));
 
     [Fact]
-    public virtual Task Issue_15646_custom_type_made_from_database_value_less_than_or_equal_to_custom_type_as_DateTime()
+    public virtual Task Issue_15646_custom_type_made_from_database_value_less_than_or_equal_to_custom_type_as_DateTime_declared()
         => AssertQueryScalar(
-            ss => ss.Set<IssuesEntity>().Where(e => Instant.FromDateTimeUtc(DateTime.UtcNow.AddDays(-2)) <= e.SomeInstant)
+            ss => ss.Set<IssuesEntity>().Where(e => Instant.FromDateTimeUtc(DateTime.UtcNow.AddDays(-2)) <= e.SomeInstantDeclared)
                 .Select(e => e.Id));
+
+    // Not fixed where the converter says nothing: its conversion from the provider could read two values as one, and then
+    // comparing what it is applied to with the column would be wrong.
+    [Fact]
+    public virtual Task Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value_undeclared()
+        => AssertTranslationFailed(
+            () => AssertQueryScalar(
+                ss => ss.Set<IssuesEntity>().Where(e => e.SomeInstant > Instant.FromDateTimeUtc(DateTime.UtcNow.AddDays(-2)))
+                    .Select(e => e.Id)));
 
     // The conversion to the provider is the column, which is compared with what the database computes.
     [Fact]
@@ -552,6 +561,10 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
                 b.Property(e => e.TotalGross).HasConversion<double>();
 
                 b.Property(e => e.SomeInstant).HasConversion(v => v.ToDateTimeUtc(), v => Instant.FromDateTimeUtc(v));
+                b.Property(e => e.SomeInstantDeclared).HasConversion(
+                    v => v.ToDateTimeUtc(),
+                    v => Instant.FromDateTimeUtc(v),
+                    new ProviderValueSemantics(preservesEquality: true, preservesOrder: true));
                 b.Property(e => e.PrefixedUndeclared).HasConversion(v => "x:" + v, v => v.Substring(2));
                 b.Property(e => e.PrefixedDeclared).HasConversion(
                     v => "x:" + v,
@@ -860,6 +873,7 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
         public decimal? TotalGross { get; set; }
 
         public Instant SomeInstant { get; set; }
+        public Instant SomeInstantDeclared { get; set; }
         public string PrefixedUndeclared { get; set; }
         public string PrefixedDeclared { get; set; }
         public string PlainText { get; set; }
@@ -936,6 +950,7 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
                 TotalNet = id % 2 == 0 ? null : id * -1.5m,
                 TotalGross = id % 3 == 0 ? null : id - 3.25m,
                 SomeInstant = Instant.FromDateTimeUtc(dateTime),
+                SomeInstantDeclared = Instant.FromDateTimeUtc(dateTime),
                 PrefixedUndeclared = text,
                 PrefixedDeclared = text,
                 PlainText = text,

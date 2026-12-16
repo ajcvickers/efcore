@@ -226,7 +226,7 @@ WHERE [o].[DateTimeAsTicks] > @value
             """
 SELECT [o].[Id]
 FROM [OperationsEntity] AS [o]
-WHERE DATEPART(year, [o].[DateTimeAsString]) > 2021
+WHERE DATEPART(year, TRY_CONVERT(datetime2, [o].[DateTimeAsString])) > 2021
 """);
     }
 

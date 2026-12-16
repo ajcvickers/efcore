@@ -89,8 +89,13 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
     }
 
     [Fact]
-    public virtual Task Where_DateTime_as_string_Year()
-        => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.DateTimeAsString.Year > 2021).Select(e => e.Id));
+    public virtual async Task Where_DateTime_as_string_Year()
+    {
+        await AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.DateTimeAsString.Year > 2021).Select(e => e.Id));
+
+        // The text is read as the date and time that it is, so the year is not taken from a value as it is stored.
+        Assert.DoesNotContain(Fixture.ListLoggerFactory.Log, l => l.Id == CoreEventId.ProviderValueUsedInQueryWarning);
+    }
 
     [Fact]
     public virtual Task Sum_TimeSpan_as_ticks_Ticks()

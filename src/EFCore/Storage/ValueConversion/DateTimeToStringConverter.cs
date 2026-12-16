@@ -39,7 +39,7 @@ public class DateTimeToStringConverter : StringDateTimeConverter<DateTime, strin
             ToString(),
             ToDateTime(),
             DefaultHints.With(mappingHints),
-            new ProviderValueSemantics(preservesEquality: true, preservesOrder: true))
+            new ProviderValueSemantics(preservesEquality: true, preservesOrder: true, ProviderValueFormat.InvariantText))
     {
     }
 

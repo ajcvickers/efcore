@@ -181,9 +181,10 @@ public class SqliteSqlTranslatingExpressionVisitor(
                     : _sqlExpressionFactory.Convert(providerValue, modelClrType, unconvertedTypeMapping);
             }
 
-            // The text that the converter writes for a TimeOnly is the text that SQLite holds for one with no converter.
+            // The text that the converter writes for a DateTime or a TimeOnly is the text that SQLite holds for one with no
+            // converter.
             if (format == ProviderValueFormat.InvariantText
-                && modelClrType == typeof(TimeOnly))
+                && (modelClrType == typeof(DateTime) || modelClrType == typeof(TimeOnly)))
             {
                 return new ClrTypeChangeExpression(providerValue, modelClrType, unconvertedTypeMapping);
             }
