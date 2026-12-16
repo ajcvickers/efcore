@@ -50,11 +50,27 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         var finder = new ProviderValueOperandFinder(parameter, body, node);
         finder.Visit(node);
 
-        return finder.Operand is { } operand
-            && Visit(operand) is SqlExpression providerValue
-                ? new ClrTypeChangeExpression(
-                    _sqlExpressionFactory.ApplyTypeMapping(providerValue, providerTypeMapping), node.Type, typeMapping)
-                : null;
+        if (finder.Operand is not { } operand
+            || Visit(operand) is not SqlExpression providerValue)
+        {
+            return null;
+        }
+
+        // What the conversion is applied to can itself be value-converted to another kind of value. Its model value is the
+        // provider value here, so where the provider cannot convert it, nothing is bound.
+        if (providerValue.TypeMapping is { Converter: { } operandConverter }
+            && !IsDefaultConversion(operandConverter))
+        {
+            if (TranslateFromProviderValue(providerValue) is not { } unconvertedOperand)
+            {
+                return null;
+            }
+
+            providerValue = unconvertedOperand;
+        }
+
+        return new ClrTypeChangeExpression(
+            _sqlExpressionFactory.ApplyTypeMapping(providerValue, providerTypeMapping), node.Type, typeMapping);
     }
 
     // Finds the outermost expression that the conversion is applied to, if the whole is the conversion of anything.
@@ -153,6 +169,54 @@ public partial class RelationalSqlTranslatingExpressionVisitor
             && !ProviderValueCompares(expression, ordering: false)
                 ? ConvertFromProviderValue(expression)
                 : expression;
+
+    // Makes two values that become one value, as the operands of COALESCE and the results of a conditional do, the same kind
+    // of value: a value-converted one next to a value that the database computes would otherwise be given the type mapping of
+    // the other by inference, as if both were stored alike.
+    private (SqlExpression First, SqlExpression Second) AlignPassedThroughValues(SqlExpression first, SqlExpression second)
+    {
+        var unconvertedFirst = MapComputedValueAsUnconverted(first, second);
+        var unconvertedSecond = MapComputedValueAsUnconverted(second, unconvertedFirst);
+
+        return unconvertedFirst.TypeMapping is null
+            || unconvertedSecond.TypeMapping is null
+            || HasSameProviderForm(unconvertedFirst, unconvertedSecond)
+            || (IsStoredAsItsNumber(unconvertedFirst) && IsStoredAsItsNumber(unconvertedSecond))
+                ? (first, second)
+                : AlignDifferentProviderForms(unconvertedFirst, unconvertedSecond);
+    }
+
+    // Makes a value that is to be stored in a value-converted column the provider value, where it is a value that the
+    // database computes from model values. Where the provider cannot convert it, it is stored as it is, with the warning.
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    [EntityFrameworkInternal]
+    public virtual SqlExpression ConvertToStorable(SqlExpression value, ColumnExpression column)
+    {
+        var unconvertedValue = value.Type.UnwrapNullableType() == column.Type.UnwrapNullableType()
+            ? MapComputedValueAsUnconverted(value, column)
+            : value;
+
+        if (!IsUnconvertedValueOf(unconvertedValue, column))
+        {
+            return value;
+        }
+
+        value = unconvertedValue;
+        if (TryConvertToProviderValue(value, column) is { } providerValue)
+        {
+            return providerValue;
+        }
+
+        _queryCompilationContext.Logger.ProviderValueUsedInQueryWarning(
+            column.TypeMapping!.Converter!, column, FindConvertedProperty(column));
+
+        return value;
+    }
 
     // The operands of a method that the method computes with. An operand that the method is declared to take as any type, as
     // EF.Functions.Collate does, is passed through to the database as it is. So are those of a function that the model maps,

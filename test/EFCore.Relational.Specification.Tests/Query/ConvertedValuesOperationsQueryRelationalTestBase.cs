@@ -153,6 +153,42 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
         => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.PriceAsCents > e.Id * e.Id * 0.5m).Select(e => e.Id));
 
     [Fact]
+    public virtual Task Where_price_stored_as_cents_equal_to_nullable_unconverted_column()
+        => AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>().Where(e => e.PriceAsCents == e.UnconvertedNullableDecimal).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_coalesce_of_price_stored_as_cents_and_computed_price()
+        // The sum is a price and not a number of cents, which the stored price that it stands in for is.
+        => AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>()
+                .Where(e => (e.NullablePriceAsCents ?? (e.PriceAsCents + e.PriceAsCents)) > 5m).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_conditional_of_price_stored_as_cents_and_computed_price()
+        => AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>()
+                .Where(e => (e.Id > 3 ? e.PriceAsCents : e.PriceAsCents * 2) > 6m).Select(e => e.Id));
+
+    [Fact]
+    public virtual async Task ExecuteUpdate_sets_price_stored_as_cents_to_computed_price()
+    {
+        using var context = Fixture.CreateContext();
+
+        // The transaction is not committed, so the row stays as it was for the other tests.
+        await context.Database.CreateExecutionStrategy().ExecuteAsync(
+            async () =>
+            {
+                await using var transaction = await context.Database.BeginTransactionAsync();
+
+                await context.Set<OperationsEntity>().Where(e => e.Id == 1)
+                    .ExecuteUpdateAsync(s => s.SetProperty(e => e.PriceAsCents, e => e.PriceAsCents + e.PriceAsCents));
+
+                Assert.Equal(2.5m, await context.Set<OperationsEntity>().Where(e => e.Id == 1).Select(e => e.PriceAsCents).SingleAsync());
+            });
+    }
+
+    [Fact]
     public virtual Task Where_code_stored_in_lower_case_StartsWith()
         => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.CodeAsLowerCase.StartsWith("N2") || e.CodeAsLowerCase.Contains("N3")).Select(e => e.Id));
 
@@ -191,6 +227,16 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
                                 preservesEquality: true,
                                 preservesOrder: true,
                                 new ProviderValueExpressionFormat<decimal, long>(v => v / 100m, v => (long)(v * 100m)))));
+                    b.Property(e => e.NullablePriceAsCents).HasConversion(
+                        new ValueConverter<decimal, long>(
+                            v => (long)(v * 100m),
+                            v => v / 100m,
+                            mappingHints: null,
+                            providerValueSemantics: new ProviderValueSemantics(
+                                preservesEquality: true,
+                                preservesOrder: true,
+                                new ProviderValueExpressionFormat<decimal, long>(v => v / 100m, v => (long)(v * 100m)))));
+                    b.Property(e => e.UnconvertedNullableDecimal).HasPrecision(18, 2);
                     b.Property(e => e.CodeAsLowerCase).HasConversion(
                         new ValueConverter<string, string>(
                             v => v.ToLowerInvariant(),
@@ -265,6 +311,8 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
         public WrappedNumber? NullableWrapped { get; set; }
         public WrappedText WrappedText { get; set; }
         public decimal PriceAsCents { get; set; }
+        public decimal? NullablePriceAsCents { get; set; }
+        public decimal? UnconvertedNullableDecimal { get; set; }
         public string CodeAsLowerCase { get; set; }
     }
 
@@ -302,6 +350,8 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
                 NullableWrapped = id % 2 == 0 ? null : new WrappedNumber(id * 100),
                 WrappedText = new WrappedText("N" + id * 100),
                 PriceAsCents = id * 1.25m,
+                NullablePriceAsCents = id % 2 == 0 ? null : id * 1.25m,
+                UnconvertedNullableDecimal = id % 3 == 0 ? null : id == 1 ? 1.25m : 99m,
                 CodeAsLowerCase = "N" + id * 100
             };
     }
