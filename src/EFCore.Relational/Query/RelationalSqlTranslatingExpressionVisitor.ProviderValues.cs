@@ -115,9 +115,16 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         ProviderValueFormat format,
         RelationalTypeMapping providerTypeMapping)
         => format is IProviderValueExpressionFormat { ConvertToProviderExpression: { Parameters: [var parameter], Body: var body } }
-            && FindProviderTypeMapping(providerTypeMapping) is { } storedTypeMapping
-            && TranslateFormatExpression(parameter, body, unconvertedValue, storedTypeMapping) is { } stored
-                ? new ClrTypeChangeExpression(stored, unconvertedValue.Type, providerTypeMapping)
+            && FindProviderTypeMapping(convertedTypeMapping) is { } storedTypeMapping
+            && TranslateFormatExpression(
+                parameter,
+                body,
+                // The expression is written for a value that is not null, and a null stays a null in what it is translated to.
+                unconvertedValue.Type == parameter.Type
+                    ? unconvertedValue
+                    : new ClrTypeChangeExpression(unconvertedValue, parameter.Type, unconvertedValue.TypeMapping),
+                storedTypeMapping) is { } stored
+                ? new ClrTypeChangeExpression(stored, unconvertedValue.Type, convertedTypeMapping)
                 : null;
 
     private SqlExpression? TranslateFormatExpression(

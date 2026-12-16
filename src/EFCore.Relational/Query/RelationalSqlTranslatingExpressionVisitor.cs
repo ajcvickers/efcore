@@ -425,7 +425,19 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             _ => node.NodeType
         };
 
-        return TranslationFailed(node.Left, visitedLeft, out var sqlLeft) || TranslationFailed(node.Right, visitedRight, out var sqlRight) ? QueryCompilationContext.NotTranslatedExpression : uncheckedNodeTypeVariant == ExpressionType.Coalesce ? _sqlExpressionFactory.Coalesce(sqlLeft!, sqlRight!) : MakeBinary(uncheckedNodeTypeVariant, sqlLeft!, sqlRight!) ?? QueryCompilationContext.NotTranslatedExpression;
+        if (TranslationFailed(node.Left, visitedLeft, out var sqlLeft)
+            || TranslationFailed(node.Right, visitedRight, out var sqlRight))
+        {
+            return QueryCompilationContext.NotTranslatedExpression;
+        }
+
+        if (uncheckedNodeTypeVariant == ExpressionType.Coalesce)
+        {
+            (sqlLeft, sqlRight) = AlignPassedThroughValues(sqlLeft!, sqlRight!);
+            return _sqlExpressionFactory.Coalesce(sqlLeft, sqlRight);
+        }
+
+        return MakeBinary(uncheckedNodeTypeVariant, sqlLeft!, sqlRight!) ?? QueryCompilationContext.NotTranslatedExpression;
 
         Expression ProcessGetType(StructuralTypeReferenceExpression typeReference, Type comparisonType, bool match)
         {
@@ -590,11 +602,19 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         var ifTrue = Visit(node.IfTrue);
         var ifFalse = Visit(node.IfFalse);
 
-        return TranslationFailed(node.Test, test, out var sqlTest)
+        if (TranslationFailed(node.Test, test, out var sqlTest)
             || TranslationFailed(node.IfTrue, ifTrue, out var sqlIfTrue)
-            || TranslationFailed(node.IfFalse, ifFalse, out var sqlIfFalse)
-                ? QueryCompilationContext.NotTranslatedExpression
-                : _sqlExpressionFactory.Case([new CaseWhenClause(ConvertToCondition(sqlTest!), sqlIfTrue!)], sqlIfFalse);
+            || TranslationFailed(node.IfFalse, ifFalse, out var sqlIfFalse))
+        {
+            return QueryCompilationContext.NotTranslatedExpression;
+        }
+
+        if (sqlIfFalse is not null)
+        {
+            (sqlIfTrue, sqlIfFalse) = AlignPassedThroughValues(sqlIfTrue!, sqlIfFalse);
+        }
+
+        return _sqlExpressionFactory.Case([new CaseWhenClause(ConvertToCondition(sqlTest!), sqlIfTrue!)], sqlIfFalse);
     }
 
     /// <inheritdoc />
@@ -1353,7 +1373,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         switch (node.NodeType)
         {
             case ExpressionType.Not:
-                return _sqlExpressionFactory.Not(node.Type == typeof(bool) ? ConvertToCondition(sqlOperand!) : sqlOperand!);
+                return _sqlExpressionFactory.Not(
+                    node.Type.UnwrapNullableType() == typeof(bool) ? ConvertToCondition(sqlOperand!) : sqlOperand!);
 
             case ExpressionType.Negate:
             case ExpressionType.NegateChecked:

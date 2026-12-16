@@ -285,6 +285,15 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
             elementSorter: e => e.Key);
 
     [Fact]
+    public virtual async Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_All()
+    {
+        using var context = CreateContext();
+
+        Assert.True(await context.Set<IssuesEntity>().Where(e => e.Id > 2).AllAsync(e => e.IsEligibleDeclared));
+        Assert.False(await context.Set<IssuesEntity>().AllAsync(e => e.IsEligibleDeclared));
+    }
+
+    [Fact]
     public virtual Task Issue_30197_value_object_member_equal_to_parameter_of_underlying_type()
     {
         var title = "T200";

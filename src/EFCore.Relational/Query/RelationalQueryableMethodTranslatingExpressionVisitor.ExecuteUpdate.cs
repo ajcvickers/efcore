@@ -361,7 +361,8 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor
 
                     ProcessColumn(column, targetProperty);
 
-                    var translatedValue = TranslateScalarSetterValueSelector(source, valueSelector, column.Type, column.TypeMapping);
+                    var translatedValue = TranslateScalarSetterValueSelector(
+                        source, valueSelector, column.Type, column.TypeMapping, column);
 
                     translatedSetters.Add(new ColumnValueSetter(column, translatedValue));
                     break;
@@ -759,10 +760,14 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor
                 ShapedQueryExpression source,
                 Expression valueSelector,
                 Type type,
-                RelationalTypeMapping typeMapping)
+                RelationalTypeMapping typeMapping,
+                ColumnExpression? column = null)
                 => TranslateSetterValueSelector(source, valueSelector, type) is SqlExpression translatedSelector
-                    // Apply the type mapping of the column (translated from the property selector above) to the value
-                    ? _sqlExpressionFactory.ApplyTypeMapping(translatedSelector, typeMapping)
+                    // Apply the type mapping of the column (translated from the property selector above) to the value. A value
+                    // that the database computes from model values is first made the provider value that the column stores.
+                    ? _sqlExpressionFactory.ApplyTypeMapping(
+                        column is null ? translatedSelector : _sqlTranslator.ConvertToStorable(translatedSelector, column),
+                        typeMapping)
                     : throw new InvalidOperationException(RelationalStrings.InvalidValueInSetProperty(valueSelector.Print()));
 
             Expression TranslateSetterValueSelector(

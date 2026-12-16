@@ -377,6 +377,64 @@ WHERE "o"."PriceAsCents" > CAST(ef_multiply(ef_multiply(CAST("o"."Id" * "o"."Id"
 """);
     }
 
+    public override async Task Where_price_stored_as_cents_equal_to_nullable_unconverted_column()
+    {
+        await base.Where_price_stored_as_cents_equal_to_nullable_unconverted_column();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."PriceAsCents" = CAST(ef_multiply("o"."UnconvertedNullableDecimal", '100.0') AS INTEGER)
+""");
+    }
+
+    public override async Task Where_coalesce_of_price_stored_as_cents_and_computed_price()
+    {
+        await base.Where_coalesce_of_price_stored_as_cents_and_computed_price();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE COALESCE("o"."NullablePriceAsCents", CAST(ef_multiply(ef_add(ef_divide(CAST("o"."PriceAsCents" AS TEXT), '100.0'), ef_divide(CAST("o"."PriceAsCents" AS TEXT), '100.0')), '100.0') AS INTEGER)) > 500
+""");
+    }
+
+    public override async Task Where_conditional_of_price_stored_as_cents_and_computed_price()
+    {
+        await base.Where_conditional_of_price_stored_as_cents_and_computed_price();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE CASE
+    WHEN "o"."Id" > 3 THEN "o"."PriceAsCents"
+    ELSE CAST(ef_multiply(ef_multiply(ef_divide(CAST("o"."PriceAsCents" AS TEXT), '100.0'), '2.0'), '100.0') AS INTEGER)
+END > 600
+""");
+    }
+
+    public override async Task ExecuteUpdate_sets_price_stored_as_cents_to_computed_price()
+    {
+        await base.ExecuteUpdate_sets_price_stored_as_cents_to_computed_price();
+
+        AssertSql(
+            """
+UPDATE "OperationsEntity" AS "o"
+SET "PriceAsCents" = CAST(ef_multiply(ef_add(ef_divide(CAST("o"."PriceAsCents" AS TEXT), '100.0'), ef_divide(CAST("o"."PriceAsCents" AS TEXT), '100.0')), '100.0') AS INTEGER)
+WHERE "o"."Id" = 1
+""",
+            //
+            """
+SELECT "o"."PriceAsCents"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."Id" = 1
+LIMIT 2
+""");
+    }
+
     public override async Task Where_code_stored_in_lower_case_StartsWith()
     {
         await base.Where_code_stored_in_lower_case_StartsWith();

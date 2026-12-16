@@ -374,6 +374,65 @@ WHERE [o].[PriceAsCents] > CAST(CAST([o].[Id] * [o].[Id] AS decimal(18,2)) * 0.5
 """);
     }
 
+    public override async Task Where_price_stored_as_cents_equal_to_nullable_unconverted_column()
+    {
+        await base.Where_price_stored_as_cents_equal_to_nullable_unconverted_column();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[PriceAsCents] = CAST([o].[UnconvertedNullableDecimal] * 100.0 AS bigint)
+""");
+    }
+
+    public override async Task Where_coalesce_of_price_stored_as_cents_and_computed_price()
+    {
+        await base.Where_coalesce_of_price_stored_as_cents_and_computed_price();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE COALESCE([o].[NullablePriceAsCents], CAST((CAST([o].[PriceAsCents] AS decimal(18,2)) / 100.0 + CAST([o].[PriceAsCents] AS decimal(18,2)) / 100.0) * 100.0 AS bigint)) > CAST(500 AS bigint)
+""");
+    }
+
+    public override async Task Where_conditional_of_price_stored_as_cents_and_computed_price()
+    {
+        await base.Where_conditional_of_price_stored_as_cents_and_computed_price();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE CASE
+    WHEN [o].[Id] > 3 THEN [o].[PriceAsCents]
+    ELSE CAST((CAST([o].[PriceAsCents] AS decimal(18,2)) / 100.0) * 2.0 * 100.0 AS bigint)
+END > CAST(600 AS bigint)
+""");
+    }
+
+    public override async Task ExecuteUpdate_sets_price_stored_as_cents_to_computed_price()
+    {
+        await base.ExecuteUpdate_sets_price_stored_as_cents_to_computed_price();
+
+        AssertSql(
+            """
+SET NOCOUNT OFF;
+UPDATE [o]
+SET [o].[PriceAsCents] = CAST((CAST([o].[PriceAsCents] AS decimal(18,2)) / 100.0 + CAST([o].[PriceAsCents] AS decimal(18,2)) / 100.0) * 100.0 AS bigint)
+FROM [OperationsEntity] AS [o]
+WHERE [o].[Id] = 1
+""",
+            //
+            """
+SELECT TOP(2) [o].[PriceAsCents]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[Id] = 1
+""");
+    }
+
     public override async Task Where_code_stored_in_lower_case_StartsWith()
     {
         await base.Where_code_stored_in_lower_case_StartsWith();

@@ -479,6 +479,26 @@ GROUP BY "i0"."Key"
 """);
     }
 
+    public override async Task Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_All()
+    {
+        await base.Issue_24727_bool_as_int_that_is_not_what_the_converter_writes_declared_in_All();
+
+        AssertSql(
+            """
+SELECT NOT EXISTS (
+    SELECT 1
+    FROM "IssuesEntity" AS "i"
+    WHERE "i"."Id" > 2 AND "i"."IsEligibleDeclared" < 18)
+""",
+            //
+            """
+SELECT NOT EXISTS (
+    SELECT 1
+    FROM "IssuesEntity" AS "i"
+    WHERE "i"."IsEligibleDeclared" < 18)
+""");
+    }
+
     public override async Task Issue_30197_value_object_member_equal_to_parameter_of_underlying_type()
     {
         await base.Issue_30197_value_object_member_equal_to_parameter_of_underlying_type();
