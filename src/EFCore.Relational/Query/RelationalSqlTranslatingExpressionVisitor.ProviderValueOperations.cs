@@ -36,10 +36,21 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     // The reverse, for a value that is compared with a value-converted one and is not translated itself: where it is that
     // converter's own conversion from the provider, applied to something that the database computes, it is a value whose
     // provider value is what the conversion is applied to. A custom type made from the current time is such a value.
-    private SqlExpression? TryBindFromProviderValue(Expression node, Expression? translatedNode, Expression? translatedOther)
+    // What the conversion is applied to need not be a value that the converter writes, and a conversion can read two provider
+    // values as one model value. So this is done only where the converter says that its provider values compare as the model
+    // values do, which a converter that says nothing has not said.
+    private SqlExpression? TryBindFromProviderValue(
+        Expression node,
+        Expression? translatedNode,
+        Expression? translatedOther,
+        bool ordering)
     {
         if (translatedNode is SqlExpression
-            || translatedOther is not SqlExpression { TypeMapping: { Converter: { ConvertsNulls: false } converter } typeMapping }
+            || translatedOther is not SqlExpression
+            {
+                TypeMapping: { Converter: { ConvertsNulls: false } converter, ProviderValueSemantics: { } semantics } typeMapping
+            }
+            || !(ordering ? semantics.PreservesOrder : semantics.PreservesEquality)
             || converter.ConvertFromProviderExpression is not { Parameters: [var parameter], Body: var body }
             || body.Type != node.Type
             || FindProviderTypeMapping(typeMapping) is not { } providerTypeMapping)

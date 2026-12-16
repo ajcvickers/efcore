@@ -234,28 +234,35 @@ WHERE [i].[AllowedTenants] LIKE N'%"b"%'
         AssertSql();
     }
 
-    public override async Task Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value()
+    public override async Task Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value_declared()
     {
-        await base.Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value();
+        await base.Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value_declared();
 
         AssertSql(
             """
 SELECT [i].[Id]
 FROM [IssuesEntity] AS [i]
-WHERE [i].[SomeInstant] > DATEADD(day, CAST(-2.0E0 AS int), GETUTCDATE())
+WHERE [i].[SomeInstantDeclared] > DATEADD(day, CAST(-2.0E0 AS int), GETUTCDATE())
 """);
     }
 
-    public override async Task Issue_15646_custom_type_made_from_database_value_less_than_or_equal_to_custom_type_as_DateTime()
+    public override async Task Issue_15646_custom_type_made_from_database_value_less_than_or_equal_to_custom_type_as_DateTime_declared()
     {
-        await base.Issue_15646_custom_type_made_from_database_value_less_than_or_equal_to_custom_type_as_DateTime();
+        await base.Issue_15646_custom_type_made_from_database_value_less_than_or_equal_to_custom_type_as_DateTime_declared();
 
         AssertSql(
             """
 SELECT [i].[Id]
 FROM [IssuesEntity] AS [i]
-WHERE DATEADD(day, CAST(-2.0E0 AS int), GETUTCDATE()) <= [i].[SomeInstant]
+WHERE DATEADD(day, CAST(-2.0E0 AS int), GETUTCDATE()) <= [i].[SomeInstantDeclared]
 """);
+    }
+
+    public override async Task Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value_undeclared()
+    {
+        await base.Issue_15646_custom_type_as_DateTime_greater_than_custom_type_made_from_database_value_undeclared();
+
+        AssertSql();
     }
 
     public override async Task Issue_15646_custom_type_as_DateTime_converted_to_provider_greater_than_database_value()

@@ -69,8 +69,12 @@ public class SqlServerSqlTranslatingExpressionVisitor(
     {
         if (FindUnconvertedTypeMapping(modelClrType, convertedTypeMapping) is { } unconvertedTypeMapping)
         {
-            // A cast reads the invariant text of a number, a date and time, or a GUID as the same value.
-            if (format == ProviderValueFormat.InvariantText)
+            // TRY_CONVERT reads the invariant text of a number, a DateTime or a DateTimeOffset as the same value. Text that it
+            // cannot read, which the converter did not write, becomes a null where CAST would fail the query: 'NaN' and
+            // 'Infinity' for a floating-point number, or an enum name that is no longer one. Other types have not been checked.
+            if (format == ProviderValueFormat.InvariantText
+                && (modelClrType.IsEnum ? modelClrType.GetEnumUnderlyingType() : modelClrType) is var valueType
+                && (valueType.IsNumeric() || valueType == typeof(DateTime) || valueType == typeof(DateTimeOffset)))
             {
                 return _sqlExpressionFactory.Convert(providerValue, modelClrType, unconvertedTypeMapping);
             }
