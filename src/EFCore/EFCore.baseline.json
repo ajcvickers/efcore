@@ -20251,6 +20251,25 @@
       ]
     },
     {
+      "Type": "class Microsoft.EntityFrameworkCore.Diagnostics.ProviderValueConversionEventData : Microsoft.EntityFrameworkCore.Diagnostics.EventData",
+      "Methods": [
+        {
+          "Member": "ProviderValueConversionEventData(Microsoft.EntityFrameworkCore.Diagnostics.EventDefinitionBase eventDefinition, System.Func<Microsoft.EntityFrameworkCore.Diagnostics.EventDefinitionBase, Microsoft.EntityFrameworkCore.Diagnostics.EventData, string> messageGenerator, Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter valueConverter, System.Linq.Expressions.Expression expression, Microsoft.EntityFrameworkCore.Metadata.IProperty? property);"
+        }
+      ],
+      "Properties": [
+        {
+          "Member": "virtual System.Linq.Expressions.Expression Expression { get; }"
+        },
+        {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.IProperty? Property { get; }"
+        },
+        {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter ValueConverter { get; }"
+        }
+      ]
+    },
+    {
       "Type": "class Microsoft.EntityFrameworkCore.Storage.ValueConversion.ProviderValueExpressionFormat<TModel, TProvider> : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ProviderValueFormat, Microsoft.EntityFrameworkCore.Storage.ValueConversion.IProviderValueExpressionFormat",
       "Methods": [
         {

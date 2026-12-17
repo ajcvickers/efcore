@@ -1029,10 +1029,10 @@ public partial class ManyTypesEntityType
             providerValueComparer: DefaultValueComparer<string>.Default,
             mappingInfo: new RelationalTypeMappingInfo(
                 size: 48),
-            converter: new ValueConverter<DateTime, string>(string (DateTime v) => v.ToString("yyyy\\-MM\\-dd HH\\:mm\\:ss.FFFFFFF", CultureInfo.InvariantCulture), DateTime (string v) => DateTime.Parse(v, CultureInfo.InvariantCulture), default(ConverterMappingHints), new ProviderValueSemantics(true, true, ProviderValueFormat.InvariantText)),
+            converter: new ValueConverter<DateTime, string>(string (DateTime v, DbContext context) => v.ToString("yyyy\\-MM\\-dd HH\\:mm\\:ss.FFFFFFF", CultureInfo.InvariantCulture), DateTime (string v, DbContext context) => DateTime.Parse(v, CultureInfo.InvariantCulture)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<DateTime, string>(
                 JsonStringReaderWriter.Instance,
-                new ValueConverter<DateTime, string>(string (DateTime v) => v.ToString("yyyy\\-MM\\-dd HH\\:mm\\:ss.FFFFFFF", CultureInfo.InvariantCulture), DateTime (string v) => DateTime.Parse(v, CultureInfo.InvariantCulture), default(ConverterMappingHints), new ProviderValueSemantics(true, true, ProviderValueFormat.InvariantText))));
+                new ValueConverter<DateTime, string>(string (DateTime v, DbContext context) => v.ToString("yyyy\\-MM\\-dd HH\\:mm\\:ss.FFFFFFF", CultureInfo.InvariantCulture), DateTime (string v, DbContext context) => DateTime.Parse(v, CultureInfo.InvariantCulture))));
         dateTimeToStringConverterProperty.SetSentinelFromProviderValue("0001-01-01 00:00:00");
 
         var dateTimeToTicksConverterProperty = runtimeEntityType.AddProperty(
@@ -10324,10 +10324,10 @@ public partial class ManyTypesEntityType
             providerValueComparer: DefaultValueComparer<string>.Default,
             mappingInfo: new RelationalTypeMappingInfo(
                 size: 48),
-            converter: new ValueConverter<TimeOnly, string>(string (TimeOnly v) => (v.Ticks % 10000000L == 0L ? string.Format(CultureInfo.InvariantCulture, "{0:HH\\:mm\\:ss}", ((object)v)) : v.ToString("o")), TimeOnly (string v) => TimeOnly.Parse(v, CultureInfo.InvariantCulture, DateTimeStyles.None), default(ConverterMappingHints), new ProviderValueSemantics(true, true, ProviderValueFormat.InvariantText)),
+            converter: new ValueConverter<TimeOnly, string>(string (TimeOnly v, DbContext context) => (v.Ticks % 10000000L == 0L ? string.Format(CultureInfo.InvariantCulture, "{0:HH\\:mm\\:ss}", ((object)v)) : v.ToString("o")), TimeOnly (string v, DbContext context) => TimeOnly.Parse(v, CultureInfo.InvariantCulture, DateTimeStyles.None)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<TimeOnly, string>(
                 JsonStringReaderWriter.Instance,
-                new ValueConverter<TimeOnly, string>(string (TimeOnly v) => (v.Ticks % 10000000L == 0L ? string.Format(CultureInfo.InvariantCulture, "{0:HH\\:mm\\:ss}", ((object)v)) : v.ToString("o")), TimeOnly (string v) => TimeOnly.Parse(v, CultureInfo.InvariantCulture, DateTimeStyles.None), default(ConverterMappingHints), new ProviderValueSemantics(true, true, ProviderValueFormat.InvariantText))));
+                new ValueConverter<TimeOnly, string>(string (TimeOnly v, DbContext context) => (v.Ticks % 10000000L == 0L ? string.Format(CultureInfo.InvariantCulture, "{0:HH\\:mm\\:ss}", ((object)v)) : v.ToString("o")), TimeOnly (string v, DbContext context) => TimeOnly.Parse(v, CultureInfo.InvariantCulture, DateTimeStyles.None))));
         timeOnlyToStringConverterProperty.SetSentinelFromProviderValue("00:00:00");
 
         var timeOnlyToTicksConverterProperty = runtimeEntityType.AddProperty(

@@ -59,13 +59,19 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
     public virtual Task Issue_27103_Sum_of_Ticks_of_TimeSpan_as_long()
         => AssertSum(async: true, ss => ss.Set<IssuesEntity>().Select(e => e.Duration.Ticks));
 
-    // Not fixed: the provider translates no Math.Abs of a decimal, whatever the decimal is stored as. A conversion from decimal to
-    // double loses digits, so it has no format, and the value is not computed with as the double that is stored.
+    // Not fixed where the provider translates no Math.Abs of a decimal, whatever the decimal is stored as. A conversion from decimal
+    // to double loses digits, so it has no format, and where the provider does translate it, it is the stored double that is used.
     [Fact]
     public virtual Task Issue_28461_Math_Abs_of_nullable_decimal_as_double()
-        => AssertTranslationFailed(
-            () => AssertQueryScalar(
-                ss => ss.Set<IssuesEntity>().Where(e => Math.Abs(e.TotalNet ?? 0) > Math.Abs(e.TotalGross ?? 0)).Select(e => e.Id)));
+    {
+        var query = () => AssertQueryScalar(
+            ss => ss.Set<IssuesEntity>().Where(e => Math.Abs(e.TotalNet ?? 0) > Math.Abs(e.TotalGross ?? 0)).Select(e => e.Id));
+
+        return TranslatesMathAbsOfDecimal ? query() : AssertTranslationFailed(query);
+    }
+
+    protected virtual bool TranslatesMathAbsOfDecimal
+        => false;
 
     [Fact]
     public virtual Task Issue_28461_Math_Abs_of_nullable_decimal_as_double_cast_to_double()
@@ -93,7 +99,12 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
     // Still wrong with no warning where the converter says nothing: the converted pattern is looked for in the stored text.
     [Fact]
     public virtual Task Issue_11347_string_as_other_string_Contains_undeclared()
-        => AssertWrongResult(es => es.Where(e => e.PrefixedUndeclared.Contains("b1")).OrderBy(e => e.Id).Select(e => e.Id));
+        => AssertResultOfStoredValues(es => es.Where(e => e.PrefixedUndeclared.Contains("b1")).OrderBy(e => e.Id).Select(e => e.Id),
+            IdsWithConvertedPatternInTheStoredText);
+
+    // The rows where the database finds the converted pattern, "x:b1", in the stored text. The right row is 1.
+    protected virtual int[] IdsWithConvertedPatternInTheStoredText
+        => [];
 
     [Fact]
     public virtual Task Issue_11347_string_as_other_string_StartsWith_declared()
@@ -103,14 +114,14 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
     public virtual Task Issue_11347_string_as_other_string_Contains_declared()
         => AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.PrefixedDeclared.Contains("b1")).Select(e => e.Id));
 
-    // Still wrong with no warning, though the converter gives both expressions: a column with no converter is stored as text too,
-    // so the two are taken to be stored alike, and the texts are compared. Every row has the same value in both.
+    // A column with no converter is stored as text too, but not as the same text: it is converted to the form of the other.
+    // Every row has the same value in both.
     [Fact]
     public virtual async Task Issue_11347_string_as_other_string_equal_to_unconverted_column_declared()
     {
-        await AssertWrongResult(es => es.Where(e => e.PrefixedDeclared == e.PlainText).OrderBy(e => e.Id).Select(e => e.Id));
+        await AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.PrefixedDeclared == e.PlainText).Select(e => e.Id));
 
-        AssertNotLogged(RelationalEventId.ProviderValueComparedInQueryWarning);
+        AssertNotLogged(CoreEventId.ProviderValueUsedInQueryWarning);
     }
 
     [Fact]
@@ -415,8 +426,12 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
     // Still wrong with no warning where the converter says nothing: the number is compared with the current time.
     [Fact]
     public virtual Task Issue_13910_DateTime_as_OADate_less_than_Now_undeclared()
-        => AssertWrongResult(es => es.Where(e => e.OADateUndeclared < DateTime.Now).OrderBy(e => e.Id).Select(e => e.Id),
-            1, 2, 3, 4, 5, 6);
+        => AssertResultOfStoredValues(es => es.Where(e => e.OADateUndeclared < DateTime.Now).OrderBy(e => e.Id).Select(e => e.Id),
+            IdsWithOADateLessThanNowInTheDatabase);
+
+    // What the database makes of a number compared with the current time. The right rows are 1, 2, 3 and 6.
+    protected virtual int[] IdsWithOADateLessThanNowInTheDatabase
+        => [1, 2, 3, 4, 5, 6];
 
     [Fact]
     public virtual Task Issue_13910_DateTime_as_OADate_less_than_Now_declared()
@@ -459,7 +474,7 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
         await AssertWrongResult(es => es.Where(e => e.NegatedTicks > value).OrderBy(e => e.Id).Select(e => e.Id),
             1, 6);
 
-        AssertLogged(RelationalEventId.ProviderValueComparedInQueryWarning);
+        AssertLogged(CoreEventId.ProviderValueUsedInQueryWarning);
     }
 
     // Still wrong, with a warning, as for the comparison.
@@ -469,7 +484,7 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
         await AssertWrongResult(es => es.OrderBy(e => e.NegatedTicks).Select(e => e.Id),
             5, 4, 3, 2, 1, 6);
 
-        AssertLogged(RelationalEventId.ProviderValueComparedInQueryWarning);
+        AssertLogged(CoreEventId.ProviderValueUsedInQueryWarning);
     }
 
     // Still wrong with no warning where the converters say nothing: the texts are compared.
@@ -478,14 +493,14 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
         => AssertWrongResult(es => es.Where(e => e.HexUndeclared == e.DecUndeclared).OrderBy(e => e.Id).Select(e => e.Id),
             1, 5, 6);
 
-    // Still wrong: both are stored as text, so they are taken to be stored alike, and the texts are compared.
+    // Still wrong, with a warning: the hexadecimal text has no format, so neither side is converted, and the texts are compared.
     [Fact]
     public virtual async Task Issue_35515_hex_string_equal_to_decimal_string_declared()
     {
         await AssertWrongResult(es => es.Where(e => e.HexDeclared == e.DecDeclared).OrderBy(e => e.Id).Select(e => e.Id),
             1, 5, 6);
 
-        AssertNotLogged(RelationalEventId.ProviderValueComparedInQueryWarning);
+        AssertLogged(CoreEventId.ProviderValueUsedInQueryWarning);
     }
 
     [Fact]
@@ -515,7 +530,11 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
     [Fact]
     public virtual Task Issue_35515_hex_string_plus_zero_undeclared()
         => AssertWrongResult(es => es.OrderBy(e => e.Id).Select(e => e.HexUndeclared + 0),
-            10, 10, 0, 0, 9, 11);
+            HexTextPlusZeroInTheDatabase);
+
+    // What comes back where the database adds 0 to hexadecimal text.
+    protected virtual int[] HexTextPlusZeroInTheDatabase
+        => [10, 10, 0, 0, 9, 11];
 
     #endregion
 
@@ -533,6 +552,16 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
 
         Assert.Equal(fromDatabase, actual);
         Assert.NotEqual(expected, actual);
+    }
+
+    // For a query over stored values in the wrong form, whose rows depend on the database and can be the right ones by chance.
+    protected async Task AssertResultOfStoredValues<TResult>(
+        Func<IQueryable<IssuesEntity>, IQueryable<TResult>> query,
+        params TResult[] fromDatabase)
+    {
+        using var context = CreateContext();
+
+        Assert.Equal(fromDatabase, await query(context.Set<IssuesEntity>()).ToListAsync());
     }
 
     protected void AssertLogged(EventId eventId)
@@ -699,7 +728,7 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
 
         public override DbContextOptionsBuilder AddOptions(DbContextOptionsBuilder builder)
             => base.AddOptions(builder).ConfigureWarnings(
-                w => w.Log(RelationalEventId.ProviderValueConvertedInQueryWarning, RelationalEventId.ProviderValueComparedInQueryWarning)
+                w => w.Log(CoreEventId.ProviderValueUsedInQueryWarning)
                     .Ignore(CoreEventId.CollectionWithoutComparer));
 
         protected override async Task SeedAsync(IssuesContext context)

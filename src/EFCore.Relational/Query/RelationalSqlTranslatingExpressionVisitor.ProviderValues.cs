@@ -113,7 +113,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     protected virtual SqlExpression? TranslateToProviderValue(
         SqlExpression unconvertedValue,
         ProviderValueFormat format,
-        RelationalTypeMapping providerTypeMapping)
+        RelationalTypeMapping convertedTypeMapping)
         => format is IProviderValueExpressionFormat { ConvertToProviderExpression: { Parameters: [var parameter], Body: var body } }
             && FindProviderTypeMapping(convertedTypeMapping) is { } storedTypeMapping
             && TranslateFormatExpression(
@@ -408,8 +408,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         // Two numbers of different types are compared by value by the database, where each is stored as the number it is. Keys
         // and foreign keys are always compared for equality as they are stored, also where a foreign key is stored differently
         // from the key it references.
-        if (IsStoredAsItsNumber(left) && IsStoredAsItsNumber(right)
-            || !ordering && (IsKeyOrForeignKey(left) || IsKeyOrForeignKey(right)))
+        if ((IsStoredAsItsNumber(left) && IsStoredAsItsNumber(right))
+            || (!ordering && (IsKeyOrForeignKey(left) || IsKeyOrForeignKey(right))))
         {
             return (left, right);
         }
@@ -668,7 +668,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     private static bool IsStoredAsItsNumber(SqlExpression expression)
         => ProviderFormClrType(expression).IsNumeric()
             && (expression.TypeMapping?.Converter is not { } converter
-                || converter.ConvertToProviderExpression is { Parameters: [var parameter], Body: var body }
+                || converter.ConvertToProviderExpression is { Parameters: [var parameter, ..], Body: var body }
                 && RemoveConverts(body) == parameter);
 
     private static Expression RemoveConverts(Expression expression)
@@ -758,7 +758,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         return expression;
     }
 
-    private SqlExpression? TryConvertFromProviderValue(SqlExpression expression, bool logConversion = true)
+    private SqlExpression? TryConvertFromProviderValue(SqlExpression expression)
     {
         var unconverted = TranslateFromProviderValue(expression);
         if (unconverted is not null)
@@ -785,13 +785,6 @@ public partial class RelationalSqlTranslatingExpressionVisitor
             is not { } unconverted)
         {
             return null;
-        }
-
-        // The warning is about an index that a comparison could have used.
-        if (logConversion
-            && FindConvertedProperty(expression) is { } property)
-        {
-            _queryCompilationContext.Logger.ProviderValueConvertedInQueryWarning(converter, expression, property);
         }
 
         return _sqlExpressionFactory.ApplyDefaultTypeMapping(unconverted);

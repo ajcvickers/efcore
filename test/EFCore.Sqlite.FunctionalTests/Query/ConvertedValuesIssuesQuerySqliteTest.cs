@@ -175,8 +175,7 @@ WHERE instr(substr("i"."PrefixedDeclared", 2 + 1), 'b1') > 0
             """
 SELECT "i"."Id"
 FROM "IssuesEntity" AS "i"
-WHERE "i"."PrefixedDeclared" = "i"."PlainText" OR ("i"."PrefixedDeclared" IS NULL AND "i"."PlainText" IS NULL)
-ORDER BY "i"."Id"
+WHERE "i"."PrefixedDeclared" = 'x:' || COALESCE("i"."PlainText", '')
 """);
     }
 

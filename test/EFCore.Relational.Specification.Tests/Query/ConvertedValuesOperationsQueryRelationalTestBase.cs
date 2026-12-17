@@ -258,7 +258,7 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
 
         public override DbContextOptionsBuilder AddOptions(DbContextOptionsBuilder builder)
             => base.AddOptions(builder).ConfigureWarnings(
-                w => w.Log(RelationalEventId.ProviderValueConvertedInQueryWarning, RelationalEventId.ProviderValueComparedInQueryWarning));
+                w => w.Log(CoreEventId.ProviderValueUsedInQueryWarning));
 
         protected override Task SeedAsync(OperationsContext context)
         {

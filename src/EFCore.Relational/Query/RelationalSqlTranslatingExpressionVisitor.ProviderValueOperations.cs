@@ -19,7 +19,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     {
         if (operand is not null
             && translatedOperand is SqlExpression { TypeMapping: { Converter: { ConvertsNulls: false } converter } typeMapping } sqlOperand
-            && converter.ConvertToProviderExpression is { Parameters: [var parameter], Body: var body }
+            && converter.ConvertToProviderExpression is { Parameters: [var parameter, var context], Body: var body }
+            && !UsesContext(body, context)
             && body.NodeType == node.NodeType
             && body.Type == node.Type
             && parameter.Type == operand.Type
@@ -51,7 +52,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
                 TypeMapping: { Converter: { ConvertsNulls: false } converter, ProviderValueSemantics: { } semantics } typeMapping
             }
             || !(ordering ? semantics.PreservesOrder : semantics.PreservesEquality)
-            || converter.ConvertFromProviderExpression is not { Parameters: [var parameter], Body: var body }
+            || converter.ConvertFromProviderExpression is not { Parameters: [var parameter, var context], Body: var body }
+            || UsesContext(body, context)
             || body.Type != node.Type
             || FindProviderTypeMapping(typeMapping) is not { } providerTypeMapping)
         {
@@ -83,6 +85,10 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         return new ClrTypeChangeExpression(
             _sqlExpressionFactory.ApplyTypeMapping(providerValue, providerTypeMapping), node.Type, typeMapping);
     }
+
+    // A conversion that uses the context is not one that an expression in a query can be.
+    private static bool UsesContext(Expression conversion, ParameterExpression context)
+        => ReplacingExpressionVisitor.Replace(context, Expression.Constant(null, context.Type), conversion) != conversion;
 
     // Finds the outermost expression that the conversion is applied to, if the whole is the conversion of anything.
     private sealed class ProviderValueOperandFinder(ParameterExpression parameter, Expression conversion, Expression whole)
