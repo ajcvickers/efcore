@@ -3331,7 +3331,7 @@ WHERE "c"."Id" = 1
         AssertSql(
             """
 UPDATE "ConvertedValuesEntity" AS "c"
-SET "DateTimeAsTicks" = "c"."UnconvertedDateTime"
+SET "DateTimeAsTicks" = (CAST(strftime('%s', "c"."UnconvertedDateTime") AS INTEGER) + 62135596800) * 10000000 + CAST(substr(substr("c"."UnconvertedDateTime", 21) || '0000000', 1, 7) AS INTEGER)
 WHERE "c"."Id" = 1
 """);
     }

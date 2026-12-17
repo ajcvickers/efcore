@@ -172,8 +172,11 @@ public class SqliteSqlTranslatingExpressionVisitor(
     {
         if (FindUnconvertedTypeMapping(modelClrType, convertedTypeMapping) is { } unconvertedTypeMapping)
         {
+            // An integer holds no ulong above the largest long. Other types have not been checked.
             if (format == ProviderValueFormat.InvariantText
-                && modelClrType != typeof(DateTimeOffset))
+                && (modelClrType.IsEnum ? modelClrType.GetEnumUnderlyingType() : modelClrType) is var valueType
+                && valueType.IsNumeric()
+                && valueType != typeof(ulong))
             {
                 return modelClrType == typeof(decimal)
                     ? new CollateExpression(

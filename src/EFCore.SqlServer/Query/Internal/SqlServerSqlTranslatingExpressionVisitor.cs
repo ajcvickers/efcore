@@ -70,13 +70,20 @@ public class SqlServerSqlTranslatingExpressionVisitor(
         if (FindUnconvertedTypeMapping(modelClrType, convertedTypeMapping) is { } unconvertedTypeMapping)
         {
             // TRY_CONVERT reads the invariant text of a number, a DateTime or a DateTimeOffset as the same value. Text that it
-            // cannot read, which the converter did not write, becomes a null where CAST would fail the query: 'NaN' and
-            // 'Infinity' for a floating-point number, or an enum name that is no longer one. Other types have not been checked.
+            // cannot read, which the converter did not write, becomes a null where CAST would fail the query, as an enum name
+            // that is no longer one does. 'NaN' and 'Infinity' are values that the converter writes, so for a floating-point
+            // number the result can be null where the text is not. Other types have not been checked.
             if (format == ProviderValueFormat.InvariantText
                 && (modelClrType.IsEnum ? modelClrType.GetEnumUnderlyingType() : modelClrType) is var valueType
                 && (valueType.IsNumeric() || valueType == typeof(DateTime) || valueType == typeof(DateTimeOffset)))
             {
-                return _sqlExpressionFactory.Convert(providerValue, modelClrType, unconvertedTypeMapping);
+                return _sqlExpressionFactory.Function(
+                    "TRY_CONVERT",
+                    [_sqlExpressionFactory.Fragment(unconvertedTypeMapping.StoreType), providerValue],
+                    nullable: true,
+                    argumentsPropagateNullability: [false, valueType != typeof(double) && valueType != typeof(float)],
+                    modelClrType,
+                    unconvertedTypeMapping);
             }
 
             // A time span can be longer than a day, which the time type cannot hold.
