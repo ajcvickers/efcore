@@ -143,6 +143,9 @@ WHERE (c["$type"] = "Parent")
             CoreStrings.TranslationFailed("")[21..],
             Assert.Throws<InvalidOperationException>(base.GroupBy_converted_enum).Message);
 
+    public override void Value_conversion_with_property_named_value()
+        => Assert.Throws<InvalidOperationException>(base.Value_conversion_with_property_named_value);
+
     public override void Infer_type_mapping_from_in_subquery_to_item()
         => Assert.Throws<InvalidOperationException>(base.Infer_type_mapping_from_in_subquery_to_item);
 
