@@ -184,6 +184,22 @@ LIMIT 2
 """);
     }
 
+    public override void Value_conversion_with_property_named_value()
+    {
+        // The member is what the wrapper is stored as, so it is the column.
+        using var context = CreateContext();
+
+        Assert.NotNull(context.Set<EntityWithValueWrapper>().SingleOrDefault(e => e.Wrapper.Value == "foo"));
+
+        AssertSql(
+            """
+SELECT "e"."Id", "e"."Wrapper"
+FROM "EntityWithValueWrapper" AS "e"
+WHERE "e"."Wrapper" = 'foo'
+LIMIT 2
+""");
+    }
+
     private void AssertSql(params string[] expected)
         => Fixture.TestSqlLoggerFactory.AssertBaseline(expected);
 

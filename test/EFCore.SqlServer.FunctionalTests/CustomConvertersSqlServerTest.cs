@@ -188,6 +188,21 @@ WHERE [o].[Id] = 1
 """);
     }
 
+    public override void Value_conversion_with_property_named_value()
+    {
+        // The member is what the wrapper is stored as, so it is the column.
+        using var context = CreateContext();
+
+        Assert.NotNull(context.Set<EntityWithValueWrapper>().SingleOrDefault(e => e.Wrapper.Value == "foo"));
+
+        AssertSql(
+            """
+SELECT TOP(2) [e].[Id], [e].[Wrapper]
+FROM [EntityWithValueWrapper] AS [e]
+WHERE [e].[Wrapper] = N'foo'
+""");
+    }
+
     private void AssertSql(params string[] expected)
         => Fixture.TestSqlLoggerFactory.AssertBaseline(expected);
 
