@@ -217,6 +217,55 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
     public virtual Task Issue_37202_ToString_of_Version_as_string_Contains()
         => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.Version.ToString().Contains("1.0")).Select(e => e.Id));
 
+    [Fact]
+    public virtual Task Where_composed_converter_member_equal_to_constant()
+        => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.Composed.Kind == OwnConversionEnum.Mike).Select(e => e.Id));
+
+    // The member is the enum that the first converter makes, which is stored as the number that the second one makes of it.
+    [Fact]
+    public virtual Task Where_composed_converter_member_greater_than_constant()
+        => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.Composed.Kind > OwnConversionEnum.Alpha).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_composed_converter_member_equal_to_parameter()
+    {
+        var kind = OwnConversionEnum.Alpha;
+
+        return AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.Composed.Kind == kind).Select(e => e.Id));
+    }
+
+    [Fact]
+    public virtual Task Select_composed_converter_member()
+        => AssertQuery(ss => ss.Set<OwnConversionEntity>().Select(e => new { e.Id, e.Composed.Kind }), elementSorter: e => e.Id);
+
+    [Fact]
+    public virtual Task OrderBy_composed_converter_member()
+        => AssertQueryScalar(
+            ss => ss.Set<OwnConversionEntity>().OrderBy(e => e.Composed.Kind).ThenBy(e => e.Id).Select(e => e.Id), assertOrder: true);
+
+    // A user-defined conversion operator is not the converter's conversion, whatever it does: EF cannot see into it, so it is a cast,
+    // which the database drops where the two types are stored alike, as they are here. These tests pin that.
+    [Fact]
+    public virtual async Task Issue_24232_Like_on_value_object_with_implicit_operator()
+    {
+        using var context = CreateContext();
+        var ids = await context.Set<OwnConversionEntity>().Where(e => EF.Functions.Like(e.Title, "T3%")).Select(e => e.Id).ToListAsync();
+
+        Assert.Equal([3], ids);
+    }
+
+    [Fact]
+    public virtual Task Issue_30197_value_object_with_implicit_operator_equal_to_parameter_of_underlying_type()
+    {
+        var title = "T200";
+
+        return AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.Title == title).Select(e => e.Id));
+    }
+
+    [Fact]
+    public virtual Task Issue_31445_struct_explicit_operator_StartsWith()
+        => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => ((string)e.Sku).StartsWith("N3")).Select(e => e.Id));
+
     protected OwnConversionContext CreateContext()
         => Fixture.CreateContext();
 
@@ -235,6 +284,7 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
                     b.Property(e => e.DateTimeAsTicks).HasConversion<DateTimeToTicksConverter>();
                     b.Property(e => e.TimeSpanAsTicks).HasConversion<TimeSpanToTicksConverter>();
                     b.Property(e => e.Duration).HasConversion<long>();
+                    b.Property(e => e.Composed).HasConversion(v => v.Kind, v => new WrappedKind(v));
                     b.Property(e => e.Title).HasConversion(v => v.Value, v => new Title(v));
                     b.Property(e => e.Sku).HasConversion(v => v.Value, v => new Sku(v));
                     b.Property(e => e.Email).HasConversion(v => v.ToString(), v => new Email(v));
@@ -292,6 +342,9 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
         Bravo = 10
     }
 
+    // The provider type is an enum, which is stored as a number: the two converters are composed.
+    public readonly record struct WrappedKind(OwnConversionEnum Kind);
+
     public readonly record struct WrappedNumber(int Value)
     {
         public int Half
@@ -346,6 +399,7 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
         public DateTime DateTimeAsTicks { get; set; }
         public TimeSpan TimeSpanAsTicks { get; set; }
         public TimeSpan Duration { get; set; }
+        public WrappedKind Composed { get; set; }
         public Title Title { get; set; }
         public Sku Sku { get; set; }
         public Email Email { get; set; }
@@ -386,6 +440,7 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
                 DateTimeAsTicks = new DateTime(year, id + 2, 4, 5, 6, 7 * id).AddTicks(id * 1234567),
                 TimeSpanAsTicks = new TimeSpan(id % 3, id, 30, 15).Add(TimeSpan.FromTicks(id)),
                 Duration = TimeSpan.FromMinutes(id * 90),
+                Composed = new WrappedKind(enumValue),
                 Title = new Title("T" + id * 100),
                 Sku = new Sku("N" + id * 100),
                 Email = new Email($"user{id}@example.com"),
