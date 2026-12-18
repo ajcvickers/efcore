@@ -782,6 +782,11 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             }
         }
 
+        if (TryBindToProviderValue(node, node.Expression, inner, out var providerValue))
+        {
+            return providerValue;
+        }
+
         return (TranslationFailed(node.Expression, inner, out var sqlInnerExpression)
                 ? QueryCompilationContext.NotTranslatedExpression
                 : Dependencies.MemberTranslatorProvider.Translate(
@@ -1090,6 +1095,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             }
         }
 
+        SqlExpression? providerValueOfEnumText = null;
+
         // CompareTo and Compare are translated into comparisons of their two operands.
         if (enumerableExpression is null
             && method.ReturnType == typeof(int)
@@ -1118,6 +1125,31 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
 
             scalarArguments[^1] = right;
         }
+        else if (enumerableExpression is null)
+        {
+            // The conversion is a method of the value that takes nothing else, or a static method that takes only the value, as
+            // an extension method does. A function that the model maps is what the model says it is.
+            var (conversionOperand, translatedConversionOperand) = (node.Object, node.Arguments, scalarArguments) switch
+            {
+                ({ } instance, [], []) => (instance, sqlObject),
+                (null, [var argument], [var translatedArgument]) => (argument, translatedArgument),
+                _ => default((Expression?, SqlExpression?))
+            };
+
+            if (TryBindToProviderValue(node, conversionOperand, translatedConversionOperand, out var providerValue)
+                && _model.FindDbFunction(method) is null)
+            {
+                // The text of an enum is first left to its translator, which knows the enum converters of EF Core and how
+                // long the text can be.
+                if (method.Name != nameof(ToString)
+                    || node.Object?.Type.UnwrapNullableType().IsEnum != true)
+                {
+                    return providerValue;
+                }
+
+                providerValueOfEnumText = providerValue;
+            }
+        }
 
         RefusedGroupingAggregate? refusedGroupingAggregate = null;
         Expression? translation = enumerableExpression != null
@@ -1128,6 +1160,11 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         if (translation != null)
         {
             return translation;
+        }
+
+        if (providerValueOfEnumText is not null)
+        {
+            return providerValueOfEnumText;
         }
 
         translation = WithRefusedGroupingAggregate(
