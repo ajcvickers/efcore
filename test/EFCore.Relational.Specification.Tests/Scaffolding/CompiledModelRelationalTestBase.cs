@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.EntityFrameworkCore.Storage.Json;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Microsoft.EntityFrameworkCore.Scaffolding;
 
@@ -1306,6 +1307,57 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                     };
             });
 
+    // The conversion that a query binds to the provider is the converter's own expression, which a compiled model writes out as
+    // code and compiles again. A member, a method and a shipped converter's member all have to match what the query contains.
+    [Fact]
+    public virtual Task Value_converter_conversion_bound_to_the_provider_in_queries()
+        => Test(
+            modelBuilder => modelBuilder.Entity<EntityWithConvertedMembers>(
+                eb =>
+                {
+                    eb.Property(e => e.Id).ValueGeneratedNever();
+                    eb.Property(e => e.Wrapped).HasConversion(v => v.Value, v => new WrappedNumber(v));
+                    eb.Property(e => e.WrappedText).HasConversion(v => v.AsText(), v => new WrappedText(v));
+                    eb.Property(e => e.When).HasConversion<DateTimeToTicksConverter>();
+                }),
+            model =>
+            {
+                var entityType = model.FindEntityType(typeof(EntityWithConvertedMembers))!;
+                Assert.NotNull(entityType.FindProperty(nameof(EntityWithConvertedMembers.Wrapped))!.GetTypeMapping().Converter);
+            },
+            async c =>
+            {
+                c.AddRange(
+                    new EntityWithConvertedMembers
+                    {
+                        Id = 1, Wrapped = new WrappedNumber(100), WrappedText = new WrappedText("N1"), When = new DateTime(2020, 1, 1)
+                    },
+                    new EntityWithConvertedMembers
+                    {
+                        Id = 2, Wrapped = new WrappedNumber(200), WrappedText = new WrappedText("M2"), When = new DateTime(2022, 1, 1)
+                    },
+                    new EntityWithConvertedMembers
+                    {
+                        Id = 3, Wrapped = new WrappedNumber(300), WrappedText = new WrappedText("N3"), When = new DateTime(2024, 1, 1)
+                    });
+                await c.SaveChangesAsync();
+                c.ChangeTracker.Clear();
+
+                var ticks = new DateTime(2021, 1, 1).Ticks;
+
+                Assert.Equal(
+                    [3],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.Wrapped.Value > 200).Select(e => e.Id).ToListAsync());
+                Assert.Equal(
+                    [1, 3],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.WrappedText.AsText().StartsWith("N")).OrderBy(e => e.Id)
+                        .Select(e => e.Id).ToListAsync());
+                Assert.Equal(
+                    [2, 3],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.When.Ticks > ticks).OrderBy(e => e.Id).Select(e => e.Id)
+                        .ToListAsync());
+            });
+
     [Fact]
     public virtual Task Provider_value_semantics_of_a_converter_in_a_compiled_model()
         => Test(
@@ -1768,6 +1820,24 @@ public partial class DbContextModel
     {
         public string Name { get; set; } = null!;
         public List<TagComplex> Tags { get; set; } = [];
+    }
+
+    public readonly record struct WrappedNumber(int Value);
+
+    public class WrappedText(string text)
+    {
+        private readonly string _text = text;
+
+        public string AsText()
+            => _text;
+    }
+
+    public class EntityWithConvertedMembers
+    {
+        public int Id { get; set; }
+        public WrappedNumber Wrapped { get; set; }
+        public WrappedText WrappedText { get; set; } = null!;
+        public DateTime When { get; set; }
     }
 
     public class OwnerWithComplex
