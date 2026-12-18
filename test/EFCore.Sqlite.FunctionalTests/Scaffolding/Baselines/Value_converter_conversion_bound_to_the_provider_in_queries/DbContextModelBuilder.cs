@@ -39,6 +39,8 @@ public partial class DbContextModel
         var microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase = new TableBase("Microsoft.EntityFrameworkCore.Scaffolding.CompiledModelRelationalTestBase+EntityWithConvertedMembers", null, relationalModel);
         var idColumnBase = new ColumnBase<ColumnMappingBase>("Id", "INTEGER", microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase);
         microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase.Columns.Add("Id", idColumnBase);
+        var kindColumnBase = new ColumnBase<ColumnMappingBase>("Kind", "INTEGER", microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase);
+        microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase.Columns.Add("Kind", kindColumnBase);
         var whenColumnBase = new ColumnBase<ColumnMappingBase>("When", "INTEGER", microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase);
         microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase.Columns.Add("When", whenColumnBase);
         var wrappedColumnBase = new ColumnBase<ColumnMappingBase>("Wrapped", "INTEGER", microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase);
@@ -50,6 +52,7 @@ public partial class DbContextModel
         microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase.AddTypeMapping(microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase, false);
         defaultTableMappings.Add(microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
         RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)idColumnBase, entityWithConvertedMembers.FindProperty("Id")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
+        RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)kindColumnBase, entityWithConvertedMembers.FindProperty("Kind")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
         RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)whenColumnBase, entityWithConvertedMembers.FindProperty("When")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
         RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)wrappedColumnBase, entityWithConvertedMembers.FindProperty("Wrapped")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
         RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)wrappedTextColumnBase, entityWithConvertedMembers.FindProperty("WrappedText")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
@@ -60,6 +63,9 @@ public partial class DbContextModel
         var idColumn = new Column("Id", "INTEGER", entityWithConvertedMembersTable);
         entityWithConvertedMembersTable.Columns.Add("Id", idColumn);
         idColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<int>(idColumn);
+        var kindColumn = new Column("Kind", "INTEGER", entityWithConvertedMembersTable);
+        entityWithConvertedMembersTable.Columns.Add("Kind", kindColumn);
+        kindColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<int>(kindColumn);
         var whenColumn = new Column("When", "INTEGER", entityWithConvertedMembersTable);
         entityWithConvertedMembersTable.Columns.Add("When", whenColumn);
         whenColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<long>(whenColumn);
@@ -74,6 +80,7 @@ public partial class DbContextModel
         entityWithConvertedMembersTable.AddTypeMapping(entityWithConvertedMembersTableMapping, false);
         tableMappings.Add(entityWithConvertedMembersTableMapping);
         RelationalModel.CreateColumnMapping(idColumn, entityWithConvertedMembers.FindProperty("Id")!, entityWithConvertedMembersTableMapping);
+        RelationalModel.CreateColumnMapping(kindColumn, entityWithConvertedMembers.FindProperty("Kind")!, entityWithConvertedMembersTableMapping);
         RelationalModel.CreateColumnMapping(whenColumn, entityWithConvertedMembers.FindProperty("When")!, entityWithConvertedMembersTableMapping);
         RelationalModel.CreateColumnMapping(wrappedColumn, entityWithConvertedMembers.FindProperty("Wrapped")!, entityWithConvertedMembersTableMapping);
         RelationalModel.CreateColumnMapping(wrappedTextColumn, entityWithConvertedMembers.FindProperty("WrappedText")!, entityWithConvertedMembersTableMapping);

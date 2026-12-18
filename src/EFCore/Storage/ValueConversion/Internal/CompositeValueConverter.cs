@@ -9,31 +9,6 @@ namespace Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
 ///     any release. You should only use it directly in your code with extreme caution and knowing that
 ///     doing so can result in application failures when updating to a new Entity Framework Core release.
 /// </summary>
-public interface ICompositeValueConverter
-{
-    /// <summary>
-    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
-    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
-    ///     any release. You should only use it directly in your code with extreme caution and knowing that
-    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
-    /// </summary>
-    ValueConverter FirstConverter { get; }
-
-    /// <summary>
-    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
-    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
-    ///     any release. You should only use it directly in your code with extreme caution and knowing that
-    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
-    /// </summary>
-    ValueConverter SecondConverter { get; }
-}
-
-/// <summary>
-///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
-///     the same compatibility standards as public APIs. It may be changed or removed without notice in
-///     any release. You should only use it directly in your code with extreme caution and knowing that
-///     doing so can result in application failures when updating to a new Entity Framework Core release.
-/// </summary>
 public class CompositeValueConverter<TModel, TMiddle, TProvider> : ValueConverter<TModel, TProvider>, ICompositeValueConverter
 {
     /// <summary>
@@ -43,21 +18,21 @@ public class CompositeValueConverter<TModel, TMiddle, TProvider> : ValueConverte
     ///     doing so can result in application failures when updating to a new Entity Framework Core release.
     /// </summary>
     public CompositeValueConverter(
-        ValueConverter converter1,
-        ValueConverter converter2,
+        ValueConverter firstConverter,
+        ValueConverter secondConverter,
         ConverterMappingHints? mappingHints = null)
         : base(
             Compose(
-                (Expression<Func<TModel, DbContext?, TMiddle>>)converter1.ConvertToProviderExpression,
-                (Expression<Func<TMiddle, DbContext?, TProvider>>)converter2.ConvertToProviderExpression),
+                (Expression<Func<TModel, DbContext?, TMiddle>>)firstConverter.ConvertToProviderExpression,
+                (Expression<Func<TMiddle, DbContext?, TProvider>>)secondConverter.ConvertToProviderExpression),
             Compose(
-                (Expression<Func<TProvider, DbContext?, TMiddle>>)converter2.ConvertFromProviderExpression,
-                (Expression<Func<TMiddle, DbContext?, TModel>>)converter1.ConvertFromProviderExpression),
+                (Expression<Func<TProvider, DbContext?, TMiddle>>)secondConverter.ConvertFromProviderExpression,
+                (Expression<Func<TMiddle, DbContext?, TModel>>)firstConverter.ConvertFromProviderExpression),
             mappingHints,
-            ProviderValueSemanticsFactory.Compose(converter1.ProviderValueSemantics, converter2.ProviderValueSemantics))
+            ProviderValueSemanticsFactory.Compose(firstConverter.ProviderValueSemantics, secondConverter.ProviderValueSemantics))
     {
-        FirstConverter = converter1;
-        SecondConverter = converter2;
+        FirstConverter = firstConverter;
+        SecondConverter = secondConverter;
     }
 
     /// <summary>
@@ -75,6 +50,19 @@ public class CompositeValueConverter<TModel, TMiddle, TProvider> : ValueConverte
     ///     doing so can result in application failures when updating to a new Entity Framework Core release.
     /// </summary>
     public virtual ValueConverter SecondConverter { get; }
+
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    public override Expression ConstructorExpressionWithoutMappingHints
+        => Expression.New(
+            typeof(CompositeValueConverter<TModel, TMiddle, TProvider>).GetConstructors().Single(),
+            FirstConverter.ConstructorExpressionWithoutMappingHints,
+            SecondConverter.ConstructorExpressionWithoutMappingHints,
+            Expression.Constant(null, typeof(ConverterMappingHints)));
 
     private static Expression<Func<TIn, DbContext?, TOut>> Compose<TIn, TOut>(
         Expression<Func<TIn, DbContext?, TMiddle>> upper,
