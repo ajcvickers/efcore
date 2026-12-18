@@ -10004,10 +10004,10 @@ public partial class ManyTypesEntityType
             providerValueComparer: DefaultValueComparer<uint>.Default,
             mappingInfo: new RelationalTypeMappingInfo(
                 storeTypeName: "INTEGER"),
-            converter: new ValueConverter<string, uint>(uint (string v, DbContext context) => ((uint)(StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v))), string (uint value, DbContext context) => ((object)((CompiledModelTestBase.EnumU32)value)).ToString()),
+            converter: new CompositeValueConverter<string, CompiledModelTestBase.EnumU32, uint>(new ValueConverter<string, CompiledModelTestBase.EnumU32>(CompiledModelTestBase.EnumU32 (string v, DbContext context) => StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v), string (CompiledModelTestBase.EnumU32 v, DbContext context) => ((object)v).ToString()), new ValueConverter<CompiledModelTestBase.EnumU32, uint>(uint (CompiledModelTestBase.EnumU32 value, DbContext context) => ((uint)value), CompiledModelTestBase.EnumU32 (uint value, DbContext context) => ((CompiledModelTestBase.EnumU32)value)), (ConverterMappingHints)(null)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, uint>(
                 JsonUInt32ReaderWriter.Instance,
-                new ValueConverter<string, uint>(uint (string v, DbContext context) => ((uint)(StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v))), string (uint value, DbContext context) => ((object)((CompiledModelTestBase.EnumU32)value)).ToString())));
+                new CompositeValueConverter<string, CompiledModelTestBase.EnumU32, uint>(new ValueConverter<string, CompiledModelTestBase.EnumU32>(CompiledModelTestBase.EnumU32 (string v, DbContext context) => StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v), string (CompiledModelTestBase.EnumU32 v, DbContext context) => ((object)v).ToString()), new ValueConverter<CompiledModelTestBase.EnumU32, uint>(uint (CompiledModelTestBase.EnumU32 value, DbContext context) => ((uint)value), CompiledModelTestBase.EnumU32 (uint value, DbContext context) => ((CompiledModelTestBase.EnumU32)value)), (ConverterMappingHints)(null))));
 
         var stringToGuidConverterProperty = runtimeEntityType.AddProperty(
             "StringToGuidConverterProperty",
@@ -10204,10 +10204,10 @@ public partial class ManyTypesEntityType
             storeGenerationIndex: -1);
         stringToUriConverterProperty.TypeMapping = SqliteStringTypeMapping.Default.Clone(
             providerValueComparer: DefaultValueComparer<string>.Default,
-            converter: new ValueConverter<string, string>(string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString(), string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString()),
+            converter: new CompositeValueConverter<string, Uri, string>(new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()), new ValueConverter<Uri, string>(string (Uri v, DbContext context) => ((object)v).ToString(), Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute)), (ConverterMappingHints)(null)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, string>(
                 JsonStringReaderWriter.Instance,
-                new ValueConverter<string, string>(string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString(), string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString())));
+                new CompositeValueConverter<string, Uri, string>(new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()), new ValueConverter<Uri, string>(string (Uri v, DbContext context) => ((object)v).ToString(), Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute)), (ConverterMappingHints)(null))));
 
         var timeOnly = runtimeEntityType.AddProperty(
             "TimeOnly",

@@ -10460,10 +10460,10 @@ public partial class ManyTypesEntityType
             storeGenerationIndex: -1);
         stringToUriConverterProperty.TypeMapping = InMemoryTypeMapping<string>.Default.Clone(
             providerValueComparer: DefaultValueComparer<string>.Default,
-            converter: new ValueConverter<string, string>(string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString(), string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString()),
+            converter: new CompositeValueConverter<string, Uri, string>(new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()), new ValueConverter<Uri, string>(string (Uri v, DbContext context) => ((object)v).ToString(), Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute)), (ConverterMappingHints)(null)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, string>(
                 JsonStringReaderWriter.Instance,
-                new ValueConverter<string, string>(string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString(), string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString())));
+                new CompositeValueConverter<string, Uri, string>(new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()), new ValueConverter<Uri, string>(string (Uri v, DbContext context) => ((object)v).ToString(), Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute)), (ConverterMappingHints)(null))));
 
         var timeOnly = runtimeEntityType.AddProperty(
             "TimeOnly",

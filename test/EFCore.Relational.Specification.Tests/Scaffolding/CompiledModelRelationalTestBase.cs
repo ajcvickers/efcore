@@ -1314,6 +1314,7 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                     eb.Property(e => e.Wrapped).HasConversion(v => v.Value, v => new WrappedNumber(v));
                     eb.Property(e => e.WrappedText).HasConversion(v => v.AsText(), v => new WrappedText(v));
                     eb.Property(e => e.When).HasConversion<DateTimeToTicksConverter>();
+                    eb.Property(e => e.Kind).HasConversion(v => v.Value, v => new WrappedKind(v));
                 }),
             model =>
             {
@@ -1325,20 +1326,24 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                 c.AddRange(
                     new EntityWithConvertedMembers
                     {
-                        Id = 1, Wrapped = new WrappedNumber(100), WrappedText = new WrappedText("N1"), When = new DateTime(2020, 1, 1)
+                        Id = 1, Wrapped = new WrappedNumber(100), WrappedText = new WrappedText("N1"), When = new DateTime(2020, 1, 1),
+                        Kind = new WrappedKind(ConvertedKind.First)
                     },
                     new EntityWithConvertedMembers
                     {
-                        Id = 2, Wrapped = new WrappedNumber(200), WrappedText = new WrappedText("M2"), When = new DateTime(2022, 1, 1)
+                        Id = 2, Wrapped = new WrappedNumber(200), WrappedText = new WrappedText("M2"), When = new DateTime(2022, 1, 1),
+                        Kind = new WrappedKind(ConvertedKind.Second)
                     },
                     new EntityWithConvertedMembers
                     {
-                        Id = 3, Wrapped = new WrappedNumber(300), WrappedText = new WrappedText("N3"), When = new DateTime(2024, 1, 1)
+                        Id = 3, Wrapped = new WrappedNumber(300), WrappedText = new WrappedText("N3"), When = new DateTime(2024, 1, 1),
+                        Kind = new WrappedKind(ConvertedKind.Third)
                     });
                 await c.SaveChangesAsync();
                 c.ChangeTracker.Clear();
 
                 var ticks = new DateTime(2021, 1, 1).Ticks;
+                var kind = ConvertedKind.Second;
 
                 Assert.Equal(
                     [3],
@@ -1350,6 +1355,10 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                 Assert.Equal(
                     [2, 3],
                     await c.Set<EntityWithConvertedMembers>().Where(e => e.When.Ticks > ticks).OrderBy(e => e.Id).Select(e => e.Id)
+                        .ToListAsync());
+                Assert.Equal(
+                    [2, 3],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.Kind.Value >= kind).OrderBy(e => e.Id).Select(e => e.Id)
                         .ToListAsync());
             });
 
@@ -1788,6 +1797,16 @@ public partial class DbContextModel
         public List<TagComplex> Tags { get; set; } = [];
     }
 
+    public enum ConvertedKind
+    {
+        First = 1,
+        Second = 2,
+        Third = 3
+    }
+
+    // The provider type is an enum, which is stored as a number: the two converters are composed.
+    public readonly record struct WrappedKind(ConvertedKind Value);
+
     public readonly record struct WrappedNumber(int Value);
 
     public class WrappedText(string text)
@@ -1804,6 +1823,7 @@ public partial class DbContextModel
         public WrappedNumber Wrapped { get; set; }
         public WrappedText WrappedText { get; set; } = null!;
         public DateTime When { get; set; }
+        public WrappedKind Kind { get; set; }
     }
 
     public class OwnerWithComplex

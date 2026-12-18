@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Scaffolding;
 using Microsoft.EntityFrameworkCore.Storage.Json;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
 using Microsoft.EntityFrameworkCore.ValueGeneration;
 
 #pragma warning disable 219, 612, 618
@@ -1064,7 +1065,7 @@ public partial class ManyTypesEntityType
             propertyInfo: typeof(CompiledModelTestBase.ManyTypes).GetProperty("StringToBytesConverterProperty", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
             fieldInfo: typeof(CompiledModelTestBase.ManyTypes).GetField("<StringToBytesConverterProperty>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
             nullable: true);
-        stringToBytesConverterProperty.SetValueConverter(new ValueConverter<string, string>(string (string v, DbContext context) => Convert.ToBase64String(Encoding.GetEncoding(12000).GetBytes(v)), string (string v, DbContext context) => Encoding.GetEncoding(12000).GetString(Convert.FromBase64String(v))));
+        stringToBytesConverterProperty.SetValueConverter(new CompositeValueConverter<string, byte[], string>(new ValueConverter<string, byte[]>(byte[] (string v, DbContext context) => Encoding.GetEncoding(12000).GetBytes(v), string (byte[] v, DbContext context) => Encoding.GetEncoding(12000).GetString(v)), new ValueConverter<byte[], string>(string (byte[] v, DbContext context) => Convert.ToBase64String(v), byte[] (string v, DbContext context) => Convert.FromBase64String(v)), (ConverterMappingHints)(null)));
 
         var stringToCharConverterProperty = runtimeEntityType.AddProperty(
             "StringToCharConverterProperty",

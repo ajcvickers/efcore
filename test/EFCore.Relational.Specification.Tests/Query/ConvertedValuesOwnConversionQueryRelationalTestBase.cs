@@ -19,10 +19,6 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
     }
 
     [Fact]
-    public virtual Task Sum_TimeSpan_as_ticks_Ticks()
-        => AssertSum(async: true, ss => ss.Set<OwnConversionEntity>().Select(e => e.TimeSpanAsTicks.Ticks));
-
-    [Fact]
     public virtual Task Where_TimeSpan_as_ticks_Ticks_greater_than_constant()
         => AssertQueryScalar(
             ss => ss.Set<OwnConversionEntity>().Where(e => e.TimeSpanAsTicks.Ticks > TimeSpan.TicksPerDay).Select(e => e.Id));
@@ -141,22 +137,17 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
             () => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.Wrapped.Half > 100).Select(e => e.Id)));
 
     [Fact]
-    public virtual async Task ExecuteUpdate_sets_unconverted_column_to_wrapper_member()
-    {
-        using var context = Fixture.CreateContext();
-
-        // The transaction is not committed, so the row stays as it was for the other tests.
-        await context.Database.CreateExecutionStrategy().ExecuteAsync(
-            async () =>
+    public virtual Task ExecuteUpdate_sets_unconverted_column_to_wrapper_member()
+        => TestHelpers.ExecuteWithStrategyInTransactionAsync(
+            Fixture.CreateContext,
+            (facade, transaction) => facade.UseTransaction(transaction.GetDbTransaction()),
+            async context =>
             {
-                await using var transaction = await context.Database.BeginTransactionAsync();
-
                 await context.Set<OwnConversionEntity>().Where(e => e.Id == 3)
                     .ExecuteUpdateAsync(s => s.SetProperty(e => e.Group, e => e.Wrapped.Value));
 
                 Assert.Equal(300, await context.Set<OwnConversionEntity>().Where(e => e.Id == 3).Select(e => e.Group).SingleAsync());
             });
-    }
 
     [Fact]
     public virtual Task Issue_27103_Sum_of_Ticks_of_TimeSpan_as_long()
@@ -244,9 +235,9 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
             ss => ss.Set<OwnConversionEntity>().OrderBy(e => e.Composed.Kind).ThenBy(e => e.Id).Select(e => e.Id), assertOrder: true);
 
     // A user-defined conversion operator is not the converter's conversion, whatever it does: EF cannot see into it, so it is a cast,
-    // which the database drops where the two types are stored alike, as they are here. These tests pin that.
+    // which the database drops where the two types are stored alike, as they are here.
     [Fact]
-    public virtual async Task Issue_24232_Like_on_value_object_with_implicit_operator()
+    public virtual async Task Like_on_value_object_with_implicit_operator()
     {
         using var context = CreateContext();
         var ids = await context.Set<OwnConversionEntity>().Where(e => EF.Functions.Like(e.Title, "T3%")).Select(e => e.Id).ToListAsync();
@@ -255,7 +246,7 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
     }
 
     [Fact]
-    public virtual Task Issue_30197_value_object_with_implicit_operator_equal_to_parameter_of_underlying_type()
+    public virtual Task Value_object_with_implicit_operator_equal_to_parameter_of_underlying_type()
     {
         var title = "T200";
 
@@ -263,8 +254,23 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
     }
 
     [Fact]
-    public virtual Task Issue_31445_struct_explicit_operator_StartsWith()
+    public virtual Task Struct_with_explicit_operator_StartsWith()
         => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => ((string)e.Sku).StartsWith("N3")).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_composed_nullable_converter_member_equal_to_constant()
+        => AssertQueryScalar(
+            ss => ss.Set<OwnConversionEntity>().Where(e => e.ComposedNullable.Kind == OwnConversionEnum.Alpha).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_composed_nullable_converter_member_greater_than_constant()
+        => AssertQueryScalar(
+            ss => ss.Set<OwnConversionEntity>().Where(e => e.ComposedNullable.Kind > OwnConversionEnum.Alpha).Select(e => e.Id));
+
+    // The text of an enum is what its own translator makes of it, and only where there is none is it the conversion.
+    [Fact]
+    public virtual Task Where_enum_as_text_ToString_StartsWith()
+        => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.EnumAsText.ToString().StartsWith("A")).Select(e => e.Id));
 
     protected OwnConversionContext CreateContext()
         => Fixture.CreateContext();
@@ -285,6 +291,8 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
                     b.Property(e => e.TimeSpanAsTicks).HasConversion<TimeSpanToTicksConverter>();
                     b.Property(e => e.Duration).HasConversion<long>();
                     b.Property(e => e.Composed).HasConversion(v => v.Kind, v => new WrappedKind(v));
+                    b.Property(e => e.ComposedNullable).HasConversion(v => v.Kind, v => new WrappedNullableKind(v));
+                    b.Property(e => e.EnumAsText).HasConversion<string>();
                     b.Property(e => e.Title).HasConversion(v => v.Value, v => new Title(v));
                     b.Property(e => e.Sku).HasConversion(v => v.Value, v => new Sku(v));
                     b.Property(e => e.Email).HasConversion(v => v.ToString(), v => new Email(v));
@@ -333,7 +341,6 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
 
     public class OwnConversionContext(DbContextOptions options) : PoolableDbContext(options);
 
-    // The names are deliberately not in the order of the values.
     public enum OwnConversionEnum
     {
         Zulu = 0,
@@ -344,6 +351,9 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
 
     // The provider type is an enum, which is stored as a number: the two converters are composed.
     public readonly record struct WrappedKind(OwnConversionEnum Kind);
+
+    // The provider type is a nullable enum: a conversion to the enum is composed with the first, and then with the number.
+    public readonly record struct WrappedNullableKind(OwnConversionEnum? Kind);
 
     public readonly record struct WrappedNumber(int Value)
     {
@@ -400,6 +410,8 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
         public TimeSpan TimeSpanAsTicks { get; set; }
         public TimeSpan Duration { get; set; }
         public WrappedKind Composed { get; set; }
+        public WrappedNullableKind ComposedNullable { get; set; }
+        public OwnConversionEnum EnumAsText { get; set; }
         public Title Title { get; set; }
         public Sku Sku { get; set; }
         public Email Email { get; set; }
@@ -441,6 +453,8 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
                 TimeSpanAsTicks = new TimeSpan(id % 3, id, 30, 15).Add(TimeSpan.FromTicks(id)),
                 Duration = TimeSpan.FromMinutes(id * 90),
                 Composed = new WrappedKind(enumValue),
+                ComposedNullable = new WrappedNullableKind(enumValue),
+                EnumAsText = enumValue,
                 Title = new Title("T" + id * 100),
                 Sku = new Sku("N" + id * 100),
                 Email = new Email($"user{id}@example.com"),
