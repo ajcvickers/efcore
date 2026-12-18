@@ -1207,8 +1207,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 _ => default((Expression?, SqlExpression?))
             };
 
-            if (TryBindToProviderValue(node, conversionOperand, translatedConversionOperand, out var providerValue)
-                && _model.FindDbFunction(method) is null)
+            if (_model.FindDbFunction(method) is null
+                && TryBindToProviderValue(node, conversionOperand, translatedConversionOperand, out var providerValue))
             {
                 // The text of an enum is first left to its translator, which knows the enum converters of EF Core and how
                 // long the text can be.

@@ -543,6 +543,71 @@ WHERE "o"."EnumAsText" LIKE 'A%'
 """);
     }
 
+    public override async Task Where_member_of_computed_value_of_converted_column_is_not_the_conversion()
+    {
+        await base.Where_member_of_computed_value_of_converted_column_is_not_the_conversion();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OwnConversionEntity" AS "o"
+WHERE trim(substr("o"."Trimmed", 1 + 1)) = 'bc'
+""");
+    }
+
+    public override async Task Select_member_of_computed_value_of_converted_column_is_not_the_conversion()
+    {
+        await base.Select_member_of_computed_value_of_converted_column_is_not_the_conversion();
+
+        AssertSql(
+            """
+SELECT trim(substr("o"."Trimmed", 1 + 1))
+FROM "OwnConversionEntity" AS "o"
+""");
+    }
+
+    public override async Task Select_conversion_that_keeps_the_type_reads_the_value_as_the_converter_does()
+    {
+        await base.Select_conversion_that_keeps_the_type_reads_the_value_as_the_converter_does();
+
+        AssertSql(
+            """
+SELECT "o"."Utc"
+FROM "OwnConversionEntity" AS "o"
+""");
+    }
+
+    public override async Task Where_conversion_that_keeps_the_type_is_translated()
+    {
+        await base.Where_conversion_that_keeps_the_type_is_translated();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OwnConversionEntity" AS "o"
+WHERE trim("o"."Trimmed") = 'a bc'
+""");
+    }
+
+    public override async Task Where_wrapper_member_of_converter_that_ignores_the_context()
+    {
+        await base.Where_wrapper_member_of_converter_that_ignores_the_context();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OwnConversionEntity" AS "o"
+WHERE "o"."WrappedIgnoringContext" > 300
+""");
+    }
+
+    public override async Task Where_wrapper_member_of_converter_that_uses_the_context()
+    {
+        await base.Where_wrapper_member_of_converter_that_uses_the_context();
+
+        AssertSql();
+    }
+
     [Fact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());

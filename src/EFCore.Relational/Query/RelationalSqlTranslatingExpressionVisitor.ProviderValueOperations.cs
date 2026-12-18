@@ -14,6 +14,12 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     // as what it wraps. It needs no translation of the member or method, and it is the column as it is stored. A conversion
     // that uses the context is never matched, since no expression in a query contains the parameter that stands for it.
     //
+    // The operand has to be the stored value itself, a column, and not something that the database computes from one: the
+    // computation is the translator's, and a function that gives its result the type mapping of its operand would otherwise be
+    // dropped. A conversion that does not change the type of the value (a trim, a case change, a time zone) is not matched either:
+    // the member or method is translated as it was, since what is stored is a normalized value, and what is read back can be
+    // more than the inverse of what is written, such as the kind of a date.
+    //
     // Where the provider type is itself converted, which composes the two converters, the first of them can be the conversion.
     // The value is then the column as the rest of the converters read it: a value of the provider type of the first one.
     private bool TryBindToProviderValue(
@@ -24,6 +30,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     {
         if (operand is not null
             && translatedOperand is SqlExpression { TypeMapping: { Converter: { } converter } typeMapping } sqlOperand
+            && sqlOperand is ColumnExpression or JsonScalarExpression or ScalarSubqueryExpression
+            && operand.Type.UnwrapNullableType() != node.Type.UnwrapNullableType()
             && TryMatchConversion(converter, node, operand, out var remainder)
             && remainder?.ConvertsNulls != true
             && FindProviderTypeMapping(typeMapping) is { } providerTypeMapping)
