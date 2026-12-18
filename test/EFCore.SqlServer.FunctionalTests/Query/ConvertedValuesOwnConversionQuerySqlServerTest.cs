@@ -432,6 +432,105 @@ WHERE [o].[Version] LIKE N'%1.0%'
 """);
     }
 
+    public override async Task Where_composed_converter_member_equal_to_constant()
+    {
+        await base.Where_composed_converter_member_equal_to_constant();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OwnConversionEntity] AS [o]
+WHERE [o].[Composed] = 2
+""");
+    }
+
+    public override async Task Where_composed_converter_member_greater_than_constant()
+    {
+        await base.Where_composed_converter_member_greater_than_constant();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OwnConversionEntity] AS [o]
+WHERE [o].[Composed] > 1
+""");
+    }
+
+    public override async Task Where_composed_converter_member_equal_to_parameter()
+    {
+        await base.Where_composed_converter_member_equal_to_parameter();
+
+        AssertSql(
+            """
+@kind='1'
+
+SELECT [o].[Id]
+FROM [OwnConversionEntity] AS [o]
+WHERE [o].[Composed] = @kind
+""");
+    }
+
+    public override async Task Select_composed_converter_member()
+    {
+        await base.Select_composed_converter_member();
+
+        AssertSql(
+            """
+SELECT [o].[Id], [o].[Composed] AS [Kind]
+FROM [OwnConversionEntity] AS [o]
+""");
+    }
+
+    public override async Task OrderBy_composed_converter_member()
+    {
+        await base.OrderBy_composed_converter_member();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OwnConversionEntity] AS [o]
+ORDER BY [o].[Composed], [o].[Id]
+""");
+    }
+
+    public override async Task Issue_24232_Like_on_value_object_with_implicit_operator()
+    {
+        await base.Issue_24232_Like_on_value_object_with_implicit_operator();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OwnConversionEntity] AS [o]
+WHERE [o].[Title] LIKE N'T3%'
+""");
+    }
+
+    public override async Task Issue_30197_value_object_with_implicit_operator_equal_to_parameter_of_underlying_type()
+    {
+        await base.Issue_30197_value_object_with_implicit_operator_equal_to_parameter_of_underlying_type();
+
+        AssertSql(
+            """
+@title='T200' (Size = 4000)
+
+SELECT [o].[Id]
+FROM [OwnConversionEntity] AS [o]
+WHERE [o].[Title] = @title
+""");
+    }
+
+    public override async Task Issue_31445_struct_explicit_operator_StartsWith()
+    {
+        await base.Issue_31445_struct_explicit_operator_StartsWith();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OwnConversionEntity] AS [o]
+WHERE [o].[Sku] LIKE N'N3%'
+""");
+    }
+
     [Fact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());
