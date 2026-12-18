@@ -691,8 +691,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         => Dependencies.TypeMappingSource.FindMapping(converter.ModelClrType.UnwrapNullableType())
                 is { Converter: { } unconvertedConverter }
             && unconvertedConverter.ProviderClrType == converter.ProviderClrType
-            // A compiled model has every converter as a plain ValueConverter<,>, with expressions that are not written as the
-            // converter's own are. The one that says of its provider values what the default says is taken to be the default.
+            // A compiled model has every converter that is not composed as a plain ValueConverter<,>, with expressions that are not
+            // written as the converter's own are. The one that says of its provider values what the default says is taken to be the default.
             && (unconvertedConverter.GetType() == converter.GetType()
                 || converter.GetType().IsGenericType
                 && converter.GetType().GetGenericTypeDefinition() == typeof(ValueConverter<,>)

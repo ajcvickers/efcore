@@ -272,6 +272,47 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
     public virtual Task Where_enum_as_text_ToString_StartsWith()
         => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.EnumAsText.ToString().StartsWith("A")).Select(e => e.Id));
 
+    // What the database computes from a column is not the column: the trim is the translator's, and is not dropped because the
+    // converter's own conversion is a trim.
+    [Fact]
+    public virtual Task Where_member_of_computed_value_of_converted_column_is_not_the_conversion()
+        => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.Trimmed.Substring(1).Trim() == "bc").Select(e => e.Id));
+
+    [Fact]
+    public virtual async Task Select_member_of_computed_value_of_converted_column_is_not_the_conversion()
+    {
+        using var context = Fixture.CreateContext();
+
+        var values = await context.Set<OwnConversionEntity>().Select(e => e.Trimmed.Substring(1).Trim()).ToListAsync();
+
+        Assert.All(values, v => Assert.Equal("bc", v));
+    }
+
+    // A conversion that keeps the type is translated as it was: what is read back can be more than the inverse of what is written.
+    [Fact]
+    public virtual async Task Select_conversion_that_keeps_the_type_reads_the_value_as_the_converter_does()
+    {
+        using var context = Fixture.CreateContext();
+
+        var values = await context.Set<OwnConversionEntity>().Select(e => e.Utc.ToUniversalTime()).ToListAsync();
+
+        Assert.All(values, v => Assert.Equal(DateTimeKind.Utc, v.Kind));
+    }
+
+    [Fact]
+    public virtual Task Where_conversion_that_keeps_the_type_is_translated()
+        => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.Trimmed.Trim() == "a bc").Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_wrapper_member_of_converter_that_ignores_the_context()
+        => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.WrappedIgnoringContext.Value > 300).Select(e => e.Id));
+
+    // A conversion that depends on the context is not the same as the member, which is what the query asks for.
+    [Fact]
+    public virtual Task Where_wrapper_member_of_converter_that_uses_the_context()
+        => AssertTranslationFailed(
+            () => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.WrappedUsingContext.Value > 300).Select(e => e.Id)));
+
     protected OwnConversionContext CreateContext()
         => Fixture.CreateContext();
 
@@ -293,6 +334,12 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
                     b.Property(e => e.Composed).HasConversion(v => v.Kind, v => new WrappedKind(v));
                     b.Property(e => e.ComposedNullable).HasConversion(v => v.Kind, v => new WrappedNullableKind(v));
                     b.Property(e => e.EnumAsText).HasConversion<string>();
+                    b.Property(e => e.Trimmed).HasConversion(v => v.Trim(), v => v);
+                    b.Property(e => e.Utc).HasConversion(v => v.ToUniversalTime(), v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+                    b.Property(e => e.WrappedIgnoringContext).HasConversion(
+                        (v, context) => v.Value, (v, context) => new WrappedNumber(v));
+                    b.Property(e => e.WrappedUsingContext).HasConversion(
+                        (v, context) => context == null ? v.Value : -v.Value, (v, context) => new WrappedNumber(v));
                     b.Property(e => e.Title).HasConversion(v => v.Value, v => new Title(v));
                     b.Property(e => e.Sku).HasConversion(v => v.Value, v => new Sku(v));
                     b.Property(e => e.Email).HasConversion(v => v.ToString(), v => new Email(v));
@@ -412,6 +459,10 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
         public WrappedKind Composed { get; set; }
         public WrappedNullableKind ComposedNullable { get; set; }
         public OwnConversionEnum EnumAsText { get; set; }
+        public string Trimmed { get; set; }
+        public DateTime Utc { get; set; }
+        public WrappedNumber WrappedIgnoringContext { get; set; }
+        public WrappedNumber WrappedUsingContext { get; set; }
         public Title Title { get; set; }
         public Sku Sku { get; set; }
         public Email Email { get; set; }
@@ -455,6 +506,10 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
                 Composed = new WrappedKind(enumValue),
                 ComposedNullable = new WrappedNullableKind(enumValue),
                 EnumAsText = enumValue,
+                Trimmed = "a bc",
+                Utc = new DateTime(2020, 1, 1, 10, 0, 0, DateTimeKind.Utc),
+                WrappedIgnoringContext = new WrappedNumber(id * 100),
+                WrappedUsingContext = new WrappedNumber(id * 100),
                 Title = new Title("T" + id * 100),
                 Sku = new Sku("N" + id * 100),
                 Email = new Email($"user{id}@example.com"),
