@@ -313,6 +313,49 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
         => AssertTranslationFailed(
             () => AssertQueryScalar(ss => ss.Set<OwnConversionEntity>().Where(e => e.WrappedUsingContext.Value > 300).Select(e => e.Id)));
 
+    // The enum is stored as its name, which does not order like the enum: the comparison is of the enums.
+    [Fact]
+    public virtual Task Where_composed_converter_member_greater_than_constant_when_stored_as_text()
+        => AssertQueryScalar(
+            ss => ss.Set<OwnConversionEntity>().Where(e => e.ComposedText.Kind > OwnConversionEnum.Alpha).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task OrderBy_composed_converter_member_when_stored_as_text()
+        => AssertQueryScalar(
+            ss => ss.Set<OwnConversionEntity>().OrderBy(e => e.ComposedText.Kind).ThenBy(e => e.Id).Select(e => e.Id),
+            assertOrder: true);
+
+    // The second converter turns a null into a value, so the member is not what the first makes of the stored value.
+    [Fact]
+    public virtual Task Where_member_of_composed_converter_that_converts_nulls()
+        => AssertTranslationFailed(
+            () => AssertQueryScalar(
+                ss => ss.Set<OwnConversionEntity>().Where(e => e.ComposedNullsConverted.Name == null).Select(e => e.Id)));
+
+    // The two have the same type and are stored differently, and the type mapping of a conditional is that of one of them.
+    [Fact]
+    public virtual Task Where_member_of_conditional_of_wrappers_with_different_conversions()
+        => AssertTranslationFailed(
+            () => AssertQueryScalar(
+                ss => ss.Set<OwnConversionEntity>().Where(e => (e.Id > 3 ? e.Wrapped : e.WrappedTimesTen).Value > 1500)
+                    .Select(e => e.Id)));
+
+    [Fact]
+    public virtual Task Select_composed_converter_member_twice()
+        => AssertQuery(
+            ss => ss.Set<OwnConversionEntity>().Select(e => new { e.Id, First = e.Composed.Kind, Second = e.Composed.Kind }),
+            elementSorter: e => e.Id);
+
+    [Fact]
+    public virtual Task GroupBy_composed_converter_member()
+        => AssertQuery(
+            ss => ss.Set<OwnConversionEntity>().GroupBy(e => e.Composed.Kind).Select(g => new { g.Key, Count = g.Count() }),
+            elementSorter: e => e.Key);
+
+    [Fact]
+    public virtual Task Distinct_composed_converter_member()
+        => AssertQuery(ss => ss.Set<OwnConversionEntity>().Select(e => e.Composed.Kind).Distinct(), elementSorter: e => e);
+
     protected OwnConversionContext CreateContext()
         => Fixture.CreateContext();
 
@@ -334,6 +377,16 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
                     b.Property(e => e.Composed).HasConversion(v => v.Kind, v => new WrappedKind(v));
                     b.Property(e => e.ComposedNullable).HasConversion(v => v.Kind, v => new WrappedNullableKind(v));
                     b.Property(e => e.EnumAsText).HasConversion<string>();
+                    // What remains after the conversion of the first is one that does not keep the order of the enum, and one that
+                    // converts nulls.
+                    b.Property(e => e.ComposedText).HasConversion(
+                        new ValueConverter<WrappedKind, OwnConversionEnum>(v => v.Kind, v => new WrappedKind(v))
+                            .ComposeWith(new EnumToStringConverter<OwnConversionEnum>()));
+                    b.Property(e => e.ComposedNullsConverted).HasConversion(
+                        new ValueConverter<WrappedName, string>(v => v.Name, v => new WrappedName(v))
+                            .ComposeWith(
+                                new ValueConverter<string, string>(v => v ?? "<none>", v => v == "<none>" ? null : v, convertsNulls: true)));
+                    b.Property(e => e.WrappedTimesTen).HasConversion(v => v.Value * 10, v => new WrappedNumber(v / 10));
                     b.Property(e => e.Trimmed).HasConversion(v => v.Trim(), v => v);
                     b.Property(e => e.Utc).HasConversion(v => v.ToUniversalTime(), v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
                     b.Property(e => e.WrappedIgnoringContext).HasConversion(
@@ -399,6 +452,8 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
     // The provider type is an enum, which is stored as a number: the two converters are composed.
     public readonly record struct WrappedKind(OwnConversionEnum Kind);
 
+    public readonly record struct WrappedName(string Name);
+
     // The provider type is a nullable enum: a conversion to the enum is composed with the first, and then with the number.
     public readonly record struct WrappedNullableKind(OwnConversionEnum? Kind);
 
@@ -459,6 +514,9 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
         public WrappedKind Composed { get; set; }
         public WrappedNullableKind ComposedNullable { get; set; }
         public OwnConversionEnum EnumAsText { get; set; }
+        public WrappedKind ComposedText { get; set; }
+        public WrappedName ComposedNullsConverted { get; set; }
+        public WrappedNumber WrappedTimesTen { get; set; }
         public string Trimmed { get; set; }
         public DateTime Utc { get; set; }
         public WrappedNumber WrappedIgnoringContext { get; set; }
@@ -506,6 +564,9 @@ public abstract class ConvertedValuesOwnConversionQueryRelationalTestBase<TFixtu
                 Composed = new WrappedKind(enumValue),
                 ComposedNullable = new WrappedNullableKind(enumValue),
                 EnumAsText = enumValue,
+                ComposedText = new WrappedKind(enumValue),
+                ComposedNullsConverted = new WrappedName(id % 2 == 0 ? null : "N" + id),
+                WrappedTimesTen = new WrappedNumber(id * 1000),
                 Trimmed = "a bc",
                 Utc = new DateTime(2020, 1, 1, 10, 0, 0, DateTimeKind.Utc),
                 WrappedIgnoringContext = new WrappedNumber(id * 100),

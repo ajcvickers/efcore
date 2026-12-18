@@ -608,6 +608,87 @@ WHERE "o"."WrappedIgnoringContext" > 300
         AssertSql();
     }
 
+    public override async Task Where_composed_converter_member_greater_than_constant_when_stored_as_text()
+    {
+        await base.Where_composed_converter_member_greater_than_constant_when_stored_as_text();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OwnConversionEntity" AS "o"
+WHERE "o"."ComposedText" IN ('Mike', 'Bravo')
+""");
+    }
+
+    public override async Task OrderBy_composed_converter_member_when_stored_as_text()
+    {
+        await base.OrderBy_composed_converter_member_when_stored_as_text();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OwnConversionEntity" AS "o"
+ORDER BY CASE "o"."ComposedText"
+    WHEN 'Zulu' THEN 0
+    WHEN 'Alpha' THEN 1
+    WHEN 'Mike' THEN 2
+    WHEN 'Bravo' THEN 10
+    ELSE CAST("o"."ComposedText" AS INTEGER)
+END, "o"."Id"
+""");
+    }
+
+    public override async Task Where_member_of_composed_converter_that_converts_nulls()
+    {
+        await base.Where_member_of_composed_converter_that_converts_nulls();
+
+        AssertSql();
+    }
+
+    public override async Task Where_member_of_conditional_of_wrappers_with_different_conversions()
+    {
+        await base.Where_member_of_conditional_of_wrappers_with_different_conversions();
+
+        AssertSql();
+    }
+
+    public override async Task Select_composed_converter_member_twice()
+    {
+        await base.Select_composed_converter_member_twice();
+
+        AssertSql(
+            """
+SELECT "o"."Id", "o"."Composed" AS "First", "o"."Composed" AS "Second"
+FROM "OwnConversionEntity" AS "o"
+""");
+    }
+
+    public override async Task GroupBy_composed_converter_member()
+    {
+        await base.GroupBy_composed_converter_member();
+
+        AssertSql(
+            """
+SELECT "o0"."Key", COUNT(*) AS "Count"
+FROM (
+    SELECT "o"."Composed" AS "Key"
+    FROM "OwnConversionEntity" AS "o"
+) AS "o0"
+GROUP BY "o0"."Key"
+""");
+    }
+
+    public override async Task Distinct_composed_converter_member()
+    {
+        await base.Distinct_composed_converter_member();
+
+        AssertSql(
+            """
+SELECT DISTINCT "o"."Composed"
+FROM "OwnConversionEntity" AS "o"
+""");
+    }
+
     [Fact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());

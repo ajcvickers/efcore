@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.EntityFrameworkCore.Storage.Json;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
 
 namespace Microsoft.EntityFrameworkCore.Scaffolding;
 
@@ -1325,6 +1326,16 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
             {
                 var entityType = model.FindEntityType(typeof(EntityWithConvertedMembers))!;
                 Assert.NotNull(entityType.FindProperty(nameof(EntityWithConvertedMembers.Wrapped))!.GetTypeMapping().Converter);
+
+                // The converter that the provider composes with the first is written as the two that it is, so that the first is the
+                // one that a query can bind.
+#pragma warning disable EF1001 // Internal EF Core API usage.
+                var kindConverter = Assert.IsAssignableFrom<ICompositeValueConverter>(
+                    entityType.FindProperty(nameof(EntityWithConvertedMembers.Kind))!.GetTypeMapping().Converter);
+                Assert.Equal(typeof(WrappedKind), kindConverter.FirstConverter.ModelClrType);
+                Assert.Equal(typeof(ConvertedKind), kindConverter.FirstConverter.ProviderClrType);
+                Assert.Equal(typeof(ConvertedKind), kindConverter.SecondConverter.ModelClrType);
+#pragma warning restore EF1001
             },
             async c =>
             {
