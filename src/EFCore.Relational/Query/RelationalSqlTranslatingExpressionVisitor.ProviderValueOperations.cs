@@ -25,11 +25,12 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         if (operand is not null
             && translatedOperand is SqlExpression { TypeMapping: { Converter: { } converter } typeMapping } sqlOperand
             && TryMatchConversion(converter, node, operand, out var remainder)
+            && remainder?.ConvertsNulls != true
             && FindProviderTypeMapping(typeMapping) is { } providerTypeMapping)
         {
             providerValue = new ClrTypeChangeExpression(
                 sqlOperand,
-                node.Type,
+                node.Type.UnwrapNullableType(),
                 remainder is null ? providerTypeMapping : (RelationalTypeMapping)providerTypeMapping.WithComposedConverter(remainder));
             return true;
         }

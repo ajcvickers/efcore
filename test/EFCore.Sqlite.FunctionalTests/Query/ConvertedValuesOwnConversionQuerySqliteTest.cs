@@ -28,17 +28,6 @@ WHERE "o"."DateTimeAsTicks" > @value
 """);
     }
 
-    public override async Task Sum_TimeSpan_as_ticks_Ticks()
-    {
-        await base.Sum_TimeSpan_as_ticks_Ticks();
-
-        AssertSql(
-            """
-SELECT COALESCE(SUM("o"."TimeSpanAsTicks"), 0)
-FROM "OwnConversionEntity" AS "o"
-""");
-    }
-
     public override async Task Where_TimeSpan_as_ticks_Ticks_greater_than_constant()
     {
         await base.Where_TimeSpan_as_ticks_Ticks_greater_than_constant();
@@ -480,9 +469,9 @@ ORDER BY "o"."Composed", "o"."Id"
 """);
     }
 
-    public override async Task Issue_24232_Like_on_value_object_with_implicit_operator()
+    public override async Task Like_on_value_object_with_implicit_operator()
     {
-        await base.Issue_24232_Like_on_value_object_with_implicit_operator();
+        await base.Like_on_value_object_with_implicit_operator();
 
         AssertSql(
             """
@@ -492,9 +481,9 @@ WHERE "o"."Title" LIKE 'T3%'
 """);
     }
 
-    public override async Task Issue_30197_value_object_with_implicit_operator_equal_to_parameter_of_underlying_type()
+    public override async Task Value_object_with_implicit_operator_equal_to_parameter_of_underlying_type()
     {
-        await base.Issue_30197_value_object_with_implicit_operator_equal_to_parameter_of_underlying_type();
+        await base.Value_object_with_implicit_operator_equal_to_parameter_of_underlying_type();
 
         AssertSql(
             """
@@ -506,15 +495,51 @@ WHERE "o"."Title" = @title
 """);
     }
 
-    public override async Task Issue_31445_struct_explicit_operator_StartsWith()
+    public override async Task Struct_with_explicit_operator_StartsWith()
     {
-        await base.Issue_31445_struct_explicit_operator_StartsWith();
+        await base.Struct_with_explicit_operator_StartsWith();
 
         AssertSql(
             """
 SELECT "o"."Id"
 FROM "OwnConversionEntity" AS "o"
 WHERE "o"."Sku" LIKE 'N3%'
+""");
+    }
+
+    public override async Task Where_composed_nullable_converter_member_equal_to_constant()
+    {
+        await base.Where_composed_nullable_converter_member_equal_to_constant();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OwnConversionEntity" AS "o"
+WHERE "o"."ComposedNullable" = 1
+""");
+    }
+
+    public override async Task Where_composed_nullable_converter_member_greater_than_constant()
+    {
+        await base.Where_composed_nullable_converter_member_greater_than_constant();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OwnConversionEntity" AS "o"
+WHERE "o"."ComposedNullable" > 1
+""");
+    }
+
+    public override async Task Where_enum_as_text_ToString_StartsWith()
+    {
+        await base.Where_enum_as_text_ToString_StartsWith();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OwnConversionEntity" AS "o"
+WHERE "o"."EnumAsText" LIKE 'A%'
 """);
     }
 

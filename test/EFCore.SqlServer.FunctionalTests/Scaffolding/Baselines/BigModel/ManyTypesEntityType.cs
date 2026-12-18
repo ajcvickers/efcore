@@ -10822,10 +10822,10 @@ public partial class ManyTypesEntityType
                 size: 1,
                 unicode: true,
                 dbType: System.Data.DbType.String),
-            converter: new ValueConverter<string, string>(string (string v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)((v.Length < 1 ? '\0' : v[0])))), string (string v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)((v.Length < 1 ? '\0' : v[0]))))),
+            converter: new CompositeValueConverter<string, char, string>(new ValueConverter<string, char>(char (string v, DbContext context) => (v.Length < 1 ? '\0' : v[0]), string (char v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)v))), new ValueConverter<char, string>(string (char v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)v)), char (string v, DbContext context) => (v.Length < 1 ? '\0' : v[0])), (ConverterMappingHints)(null)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, string>(
                 JsonStringReaderWriter.Instance,
-                new ValueConverter<string, string>(string (string v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)((v.Length < 1 ? '\0' : v[0])))), string (string v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)((v.Length < 1 ? '\0' : v[0])))))));
+                new CompositeValueConverter<string, char, string>(new ValueConverter<string, char>(char (string v, DbContext context) => (v.Length < 1 ? '\0' : v[0]), string (char v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)v))), new ValueConverter<char, string>(string (char v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)v)), char (string v, DbContext context) => (v.Length < 1 ? '\0' : v[0])), (ConverterMappingHints)(null))));
         stringToCharConverterProperty.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
         stringToCharConverterProperty.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("ManyTypesUnsafeAccessors.StringToCharConverterProperty", "TestNamespace") });
 
@@ -11084,10 +11084,10 @@ public partial class ManyTypesEntityType
         stringToEnumConverterProperty.TypeMapping = SqlServerLongTypeMapping.Default.Clone(
             comparer: DefaultValueComparer<string>.Default,
             providerValueComparer: DefaultValueComparer<long>.Default,
-            converter: new ValueConverter<string, long>(long (string v, DbContext context) => ((long)(StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v))), string (long value, DbContext context) => ((object)((CompiledModelTestBase.EnumU32)value)).ToString()),
+            converter: new CompositeValueConverter<string, CompiledModelTestBase.EnumU32, long>(new ValueConverter<string, CompiledModelTestBase.EnumU32>(CompiledModelTestBase.EnumU32 (string v, DbContext context) => StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v), string (CompiledModelTestBase.EnumU32 v, DbContext context) => ((object)v).ToString()), new ValueConverter<CompiledModelTestBase.EnumU32, long>(long (CompiledModelTestBase.EnumU32 value, DbContext context) => ((long)value), CompiledModelTestBase.EnumU32 (long value, DbContext context) => ((CompiledModelTestBase.EnumU32)value)), (ConverterMappingHints)(null)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, long>(
                 JsonInt64ReaderWriter.Instance,
-                new ValueConverter<string, long>(long (string v, DbContext context) => ((long)(StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v))), string (long value, DbContext context) => ((object)((CompiledModelTestBase.EnumU32)value)).ToString())));
+                new CompositeValueConverter<string, CompiledModelTestBase.EnumU32, long>(new ValueConverter<string, CompiledModelTestBase.EnumU32>(CompiledModelTestBase.EnumU32 (string v, DbContext context) => StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v), string (CompiledModelTestBase.EnumU32 v, DbContext context) => ((object)v).ToString()), new ValueConverter<CompiledModelTestBase.EnumU32, long>(long (CompiledModelTestBase.EnumU32 value, DbContext context) => ((long)value), CompiledModelTestBase.EnumU32 (long value, DbContext context) => ((CompiledModelTestBase.EnumU32)value)), (ConverterMappingHints)(null))));
         stringToEnumConverterProperty.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
         stringToEnumConverterProperty.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("ManyTypesUnsafeAccessors.StringToEnumConverterProperty", "TestNamespace") });
 
@@ -11301,11 +11301,11 @@ public partial class ManyTypesEntityType
                 storeTypeName: "nvarchar(max)",
                 unicode: true,
                 dbType: System.Data.DbType.String),
-            converter: new ValueConverter<string, string>(string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString(), string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString()),
+            converter: new CompositeValueConverter<string, Uri, string>(new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()), new ValueConverter<Uri, string>(string (Uri v, DbContext context) => ((object)v).ToString(), Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute)), (ConverterMappingHints)(null)),
             storeTypePostfix: StoreTypePostfix.None,
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, string>(
                 JsonStringReaderWriter.Instance,
-                new ValueConverter<string, string>(string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString(), string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString())));
+                new CompositeValueConverter<string, Uri, string>(new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()), new ValueConverter<Uri, string>(string (Uri v, DbContext context) => ((object)v).ToString(), Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute)), (ConverterMappingHints)(null))));
         stringToUriConverterProperty.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
         stringToUriConverterProperty.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("ManyTypesUnsafeAccessors.StringToUriConverterProperty", "TestNamespace") });
 
