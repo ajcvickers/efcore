@@ -156,6 +156,114 @@ Assert.Equal([2, 3], ids);
             precompilationErrorAsserter: precompilationErrorAsserter);
     }
 
+    [Fact]
+    public virtual async Task Member_of_value_converted_value_is_bound_to_the_provider_value()
+    {
+        var factory = await SeedPrecompiledBindingContext();
+
+        await Test(
+            """
+await using var context = new AdHocPrecompiledQueryRelationalTestBase.PrecompiledBindingContext(dbContextOptions);
+int? value = 200;
+var ids = await context.Items.Where(e => e.Wrapped.Value == value).OrderBy(e => e.Id).Select(e => e.Id).ToListAsync();
+Assert.Equal([2], ids);
+
+var values = await context.Items.OrderBy(e => e.Id).Select(e => e.Wrapped.Value).ToListAsync();
+Assert.Equal([100, 200, 300], values);
+""",
+            typeof(PrecompiledBindingContext),
+            factory.GetOptions());
+    }
+
+    // The converter is composed with the one that the provider maps the enum with, so what remains of it after the conversion that
+    // was bound is a converter of its own. What is read back is converted by it.
+    [Fact]
+    public virtual async Task Member_of_composed_value_converted_value_is_bound_to_the_provider_value()
+    {
+        var factory = await SeedPrecompiledBindingContext();
+
+        await Test(
+            """
+await using var context = new AdHocPrecompiledQueryRelationalTestBase.PrecompiledBindingContext(dbContextOptions);
+AdHocPrecompiledQueryRelationalTestBase.PrecompiledBindingContext.Level? level =
+    AdHocPrecompiledQueryRelationalTestBase.PrecompiledBindingContext.Level.Medium;
+var ids = await context.Items
+    .Where(e => e.Composed.Level == level)
+    .OrderBy(e => e.Id).Select(e => e.Id).ToListAsync();
+Assert.Equal([2], ids);
+
+var levels = await context.Items.OrderBy(e => e.Id).Select(e => e.Composed.Level).ToListAsync();
+Assert.Equal(
+    [
+        AdHocPrecompiledQueryRelationalTestBase.PrecompiledBindingContext.Level.Low,
+        AdHocPrecompiledQueryRelationalTestBase.PrecompiledBindingContext.Level.Medium,
+        AdHocPrecompiledQueryRelationalTestBase.PrecompiledBindingContext.Level.High
+    ],
+    levels);
+""",
+            typeof(PrecompiledBindingContext),
+            factory.GetOptions());
+    }
+
+    private async Task<ContextFactory<PrecompiledBindingContext>> SeedPrecompiledBindingContext()
+    {
+        var factory = await InitializeNonSharedTest<PrecompiledBindingContext>(
+            seed: context =>
+            {
+                context.AddRange(
+                    new PrecompiledBindingContext.Item
+                    {
+                        Id = 1, Wrapped = new PrecompiledBindingContext.WrappedNumber(100),
+                        Composed = new PrecompiledBindingContext.WrappedLevel(PrecompiledBindingContext.Level.Low)
+                    },
+                    new PrecompiledBindingContext.Item
+                    {
+                        Id = 2, Wrapped = new PrecompiledBindingContext.WrappedNumber(200),
+                        Composed = new PrecompiledBindingContext.WrappedLevel(PrecompiledBindingContext.Level.Medium)
+                    },
+                    new PrecompiledBindingContext.Item
+                    {
+                        Id = 3, Wrapped = new PrecompiledBindingContext.WrappedNumber(300),
+                        Composed = new PrecompiledBindingContext.WrappedLevel(PrecompiledBindingContext.Level.High)
+                    });
+                return context.SaveChangesAsync();
+            });
+        ClearLog();
+        return factory;
+    }
+
+    public class PrecompiledBindingContext(DbContextOptions options) : DbContext(options)
+    {
+        public DbSet<Item> Items => Set<Item>();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+            => modelBuilder.Entity<Item>(
+                b =>
+                {
+                    b.Property(e => e.Id).ValueGeneratedNever();
+                    b.Property(e => e.Wrapped).HasConversion(v => v.Value, v => new WrappedNumber(v));
+                    b.Property(e => e.Composed).HasConversion(v => v.Level, v => new WrappedLevel(v));
+                });
+
+        public class Item
+        {
+            public int Id { get; set; }
+            public WrappedNumber Wrapped { get; set; }
+            public WrappedLevel Composed { get; set; }
+        }
+
+        public readonly record struct WrappedNumber(int Value);
+
+        public readonly record struct WrappedLevel(Level Level);
+
+        public enum Level
+        {
+            Low,
+            Medium,
+            High
+        }
+    }
+
     public class PrecompiledProviderValueContext(DbContextOptions options) : DbContext(options)
     {
         public DbSet<Item> Items => Set<Item>();
