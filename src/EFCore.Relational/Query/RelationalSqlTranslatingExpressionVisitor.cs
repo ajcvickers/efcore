@@ -1166,6 +1166,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         }
 
         var usedAsStored = new List<SqlExpression>();
+        SqlExpression? providerValueOfEnumText = null;
 
         // CompareTo and Compare are translated into comparisons of their two operands.
         if (enumerableExpression is null
@@ -1197,12 +1198,27 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         }
         else if (enumerableExpression is null)
         {
-            // The text of an enum is left to its translator, which knows how long it can be.
-            if (scalarArguments.Count == 0
-                && !(method.Name == nameof(ToString) && node.Object?.Type.UnwrapNullableType().IsEnum == true)
-                && TryBindToProviderValue(node, node.Object, sqlObject, out var providerValue))
+            // The conversion is a method of the value that takes nothing else, or a static method that takes only the value, as
+            // an extension method does. A function that the model maps is what the model says it is.
+            var (conversionOperand, translatedConversionOperand) = (node.Object, node.Arguments, scalarArguments) switch
             {
-                return providerValue;
+                ({ } instance, [], []) => (instance, sqlObject),
+                (null, [var argument], [var translatedArgument]) => (argument, translatedArgument),
+                _ => default((Expression?, SqlExpression?))
+            };
+
+            if (TryBindToProviderValue(node, conversionOperand, translatedConversionOperand, out var providerValue)
+                && _model.FindDbFunction(method) is null)
+            {
+                // The text of an enum is first left to its translator, which knows the enum converters of EF Core and how
+                // long the text can be.
+                if (method.Name != nameof(ToString)
+                    || node.Object?.Type.UnwrapNullableType().IsEnum != true)
+                {
+                    return providerValue;
+                }
+
+                providerValueOfEnumText = providerValue;
             }
 
             ConvertToComputable(method, ref sqlObject, scalarArguments, usedAsStored);

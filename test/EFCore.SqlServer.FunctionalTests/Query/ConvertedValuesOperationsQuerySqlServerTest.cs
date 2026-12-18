@@ -457,6 +457,212 @@ WHERE [o].[CodeAsLowerCase] = N'n300'
 """);
     }
 
+    public override async Task Select_wrapper_member()
+    {
+        await base.Select_wrapper_member();
+
+        AssertSql(
+            """
+SELECT [o].[Wrapped]
+FROM [OperationsEntity] AS [o]
+ORDER BY [o].[Id]
+""");
+    }
+
+    public override async Task Where_wrapper_member_in_list()
+    {
+        await base.Where_wrapper_member_in_list();
+
+        AssertSql(
+            """
+@values1='200'
+@values2='500'
+@values3='700'
+
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[Wrapped] IN (@values1, @values2, @values3)
+""");
+    }
+
+    public override async Task Where_wrapper_member_equal_to_member_of_parameter()
+    {
+        await base.Where_wrapper_member_equal_to_member_of_parameter();
+
+        AssertSql(
+            """
+@value_Value='300'
+
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[Wrapped] = @value_Value
+""");
+    }
+
+    public override async Task Where_wrapper_member_equal_to_member_of_other_wrapper()
+    {
+        await base.Where_wrapper_member_equal_to_member_of_other_wrapper();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[Wrapped] = [o].[NullableWrapped]
+""");
+    }
+
+    public override async Task Max_wrapper_member()
+    {
+        await base.Max_wrapper_member();
+
+        AssertSql(
+            """
+SELECT MAX([o].[Wrapped])
+FROM [OperationsEntity] AS [o]
+""");
+    }
+
+    public override async Task GroupBy_static_method_Max_wrapper_member()
+    {
+        await base.GroupBy_static_method_Max_wrapper_member();
+
+        AssertSql(
+            """
+SELECT [o0].[Key], MAX([o0].[Wrapped]) AS [Max]
+FROM (
+    SELECT [o].[Wrapped], [o].[WrappedByMethod] AS [Key]
+    FROM [OperationsEntity] AS [o]
+) AS [o0]
+GROUP BY [o0].[Key]
+""");
+    }
+
+    public override async Task Join_on_wrapper_member()
+    {
+        await base.Join_on_wrapper_member();
+
+        AssertSql(
+            """
+SELECT [o].[Id], [o0].[Id] AS [Other]
+FROM [OperationsEntity] AS [o]
+INNER JOIN [OperationsEntity] AS [o0] ON [o].[Wrapped] = [o0].[Id] * 200
+""");
+    }
+
+    public override async Task Where_static_method_is_the_provider_value()
+    {
+        await base.Where_static_method_is_the_provider_value();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[WrappedByMethod] > 10
+""");
+    }
+
+    public override async Task Where_method_of_wrapper_method_result()
+    {
+        await base.Where_method_of_wrapper_method_result();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE SUBSTRING([o].[WrappedText], 1 + 1, LEN([o].[WrappedText])) = N'300'
+""");
+    }
+
+    public override async Task Where_nullable_wrapper_method_is_null()
+    {
+        await base.Where_nullable_wrapper_method_is_null();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[NullableWrappedText] IS NULL
+""");
+    }
+
+    public override async Task Where_wrapper_member_in_complex_type_as_json()
+    {
+        await base.Where_wrapper_member_in_complex_type_as_json();
+
+        if (SqlServerTestEnvironment.IsJsonTypeSupported)
+        {
+            AssertSql(
+                """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE JSON_VALUE([o].[Details], '$.Wrapped' RETURNING int) > 300
+""");
+        }
+        else
+        {
+            AssertSql(
+                """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE CAST(JSON_VALUE([o].[Details], '$.Wrapped') AS int) > 300
+""");
+        }
+    }
+
+    public override async Task Where_wrapper_member_in_primitive_collection()
+    {
+        await base.Where_wrapper_member_in_primitive_collection();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE EXISTS (
+    SELECT 1
+    FROM OPENJSON([o].[WrappedList]) WITH ([value] int '$') AS [w]
+    WHERE [w].[value] > 300)
+""");
+    }
+
+    public override async Task Where_ToString_of_enum_that_is_its_own_text_conversion()
+    {
+        await base.Where_ToString_of_enum_that_is_its_own_text_conversion();
+
+        AssertSql(
+            """
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[EnumAsItsText] = N'Mike'
+""");
+    }
+
+    public override async Task Where_wrapper_member_that_is_not_the_conversion()
+    {
+        await base.Where_wrapper_member_that_is_not_the_conversion();
+
+        AssertSql();
+    }
+
+    public override async Task ExecuteUpdate_sets_unconverted_column_to_wrapper_member()
+    {
+        await base.ExecuteUpdate_sets_unconverted_column_to_wrapper_member();
+
+        AssertSql(
+            """
+SET NOCOUNT OFF;
+UPDATE [o]
+SET [o].[Group] = [o].[Wrapped]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[Id] = 3
+""",
+            //
+            """
+SELECT TOP(2) [o].[Group]
+FROM [OperationsEntity] AS [o]
+WHERE [o].[Id] = 3
+""");
+    }
+
     [Fact]
     public virtual void Check_all_tests_overridden()
         => TestHelpers.AssertAllMethodsOverridden(GetType());

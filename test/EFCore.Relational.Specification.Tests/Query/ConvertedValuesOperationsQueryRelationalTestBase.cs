@@ -134,6 +134,113 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
     public virtual Task Where_wrapper_method_is_the_provider_value()
         => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.WrappedText.AsText().StartsWith("N3")).Select(e => e.Id));
 
+    [Fact]
+    public virtual async Task Select_wrapper_member()
+    {
+        await AssertQueryScalar(ss => ss.Set<OperationsEntity>().OrderBy(e => e.Id).Select(e => e.Wrapped.Value), assertOrder: true);
+
+        // The provider value is what the query asks for, so nothing is converted and nothing is used as stored in place of
+        // something else.
+        Assert.DoesNotContain(
+            Fixture.ListLoggerFactory.Log,
+            l => l.Id == CoreEventId.ProviderValueUsedInQueryWarning || l.Id == CoreEventId.ProviderValueConvertedInQuery);
+    }
+
+    [Fact]
+    public virtual Task Where_wrapper_member_in_list()
+    {
+        var values = new[] { 200, 500, 700 };
+
+        return AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => values.Contains(e.Wrapped.Value)).Select(e => e.Id));
+    }
+
+    [Fact]
+    public virtual Task Where_wrapper_member_equal_to_member_of_parameter()
+    {
+        var value = new WrappedNumber(300);
+
+        return AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.Wrapped.Value == value.Value).Select(e => e.Id));
+    }
+
+    [Fact]
+    public virtual Task Where_wrapper_member_equal_to_member_of_other_wrapper()
+        => AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>().Where(e => e.Wrapped.Value == e.NullableWrapped.Value.Value).Select(e => e.Id),
+            ss => ss.Set<OperationsEntity>()
+                .Where(e => e.NullableWrapped != null && e.Wrapped.Value == e.NullableWrapped.Value.Value).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Max_wrapper_member()
+        => AssertMax(async: true, ss => ss.Set<OperationsEntity>().Select(e => e.Wrapped.Value));
+
+    [Fact]
+    public virtual Task GroupBy_static_method_Max_wrapper_member()
+        => AssertQuery(
+            ss => ss.Set<OperationsEntity>()
+                .GroupBy(e => WrappedNumber.ToNumber(e.WrappedByMethod))
+                .Select(g => new { g.Key, Max = g.Max(e => e.Wrapped.Value) }),
+            elementSorter: e => e.Key);
+
+    [Fact]
+    public virtual Task Join_on_wrapper_member()
+        => AssertQuery(
+            ss => from e in ss.Set<OperationsEntity>()
+                  join o in ss.Set<OperationsEntity>() on e.Wrapped.Value equals o.Id * 200
+                  select new { e.Id, Other = o.Id },
+            elementSorter: e => e.Id);
+
+    [Fact]
+    public virtual Task Where_static_method_is_the_provider_value()
+        => AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>().Where(e => WrappedNumber.ToNumber(e.WrappedByMethod) > 10).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_method_of_wrapper_method_result()
+        => AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>().Where(e => e.WrappedText.AsText().Substring(1) == "300").Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_nullable_wrapper_method_is_null()
+        => AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>().Where(e => e.NullableWrappedText.AsText() == null).Select(e => e.Id),
+            ss => ss.Set<OperationsEntity>().Where(e => e.NullableWrappedText == null).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_wrapper_member_in_complex_type_as_json()
+        => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.Details.Wrapped.Value > 300).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_wrapper_member_in_primitive_collection()
+        => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.WrappedList.Any(w => w.Value > 300)).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Where_ToString_of_enum_that_is_its_own_text_conversion()
+        => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.EnumAsItsText.ToString() == "Mike").Select(e => e.Id));
+
+    // Only the conversion itself is the provider value: another member of the wrapper is not something the database holds.
+    [Fact]
+    public virtual Task Where_wrapper_member_that_is_not_the_conversion()
+        => AssertTranslationFailed(
+            () => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.Wrapped.Half > 100).Select(e => e.Id)));
+
+    [Fact]
+    public virtual async Task ExecuteUpdate_sets_unconverted_column_to_wrapper_member()
+    {
+        using var context = Fixture.CreateContext();
+
+        // The transaction is not committed, so the row stays as it was for the other tests.
+        await context.Database.CreateExecutionStrategy().ExecuteAsync(
+            async () =>
+            {
+                await using var transaction = await context.Database.BeginTransactionAsync();
+
+                await context.Set<OperationsEntity>().Where(e => e.Id == 3)
+                    .ExecuteUpdateAsync(s => s.SetProperty(e => e.Group, e => e.Wrapped.Value));
+
+                Assert.Equal(300, await context.Set<OperationsEntity>().Where(e => e.Id == 3).Select(e => e.Group).SingleAsync());
+            });
+    }
+
     protected OperationsContext CreateContext()
         => Fixture.CreateContext();
 
@@ -223,6 +330,16 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
                     b.Property(e => e.Wrapped).HasConversion(v => v.Value, v => new WrappedNumber(v));
                     b.Property(e => e.NullableWrapped).HasConversion(new ValueConverter<WrappedNumber, int>(v => v.Value, v => new WrappedNumber(v)));
                     b.Property(e => e.WrappedText).HasConversion(v => v.AsText(), v => new WrappedText(v));
+                    b.Property(e => e.NullableWrappedText).HasConversion(v => v.AsText(), v => new WrappedText(v));
+                    b.Property(e => e.WrappedByMethod).HasConversion(v => WrappedNumber.ToNumber(v), v => new WrappedNumber(v));
+                    b.Property(e => e.EnumAsItsText).HasConversion(v => v.ToString(), v => Enum.Parse<OperationsEnum>(v));
+                    b.PrimitiveCollection(e => e.WrappedList).ElementType().HasConversion<WrappedNumberConverter>();
+                    b.ComplexProperty(
+                        e => e.Details, d =>
+                        {
+                            d.ToJson();
+                            d.Property(e => e.Wrapped).HasConversion(v => v.Value, v => new WrappedNumber(v));
+                        });
                     b.Property(e => e.PriceAsCents).HasConversion(
                         new ValueConverter<decimal, long>(
                             v => (long)(v * 100m),
@@ -291,7 +408,21 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
         Bravo = 10
     }
 
-    public readonly record struct WrappedNumber(int Value);
+    public readonly record struct WrappedNumber(int Value)
+    {
+        public int Half
+            => Value / 2;
+
+        public static int ToNumber(WrappedNumber wrapped)
+            => wrapped.Value;
+    }
+
+    public class WrappedNumberConverter() : ValueConverter<WrappedNumber, int>(v => v.Value, v => new WrappedNumber(v));
+
+    public class OperationsDetails
+    {
+        public WrappedNumber Wrapped { get; set; }
+    }
 
     public class WrappedText(string text)
     {
@@ -315,6 +446,11 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
         public WrappedNumber Wrapped { get; set; }
         public WrappedNumber? NullableWrapped { get; set; }
         public WrappedText WrappedText { get; set; }
+        public WrappedText NullableWrappedText { get; set; }
+        public WrappedNumber WrappedByMethod { get; set; }
+        public OperationsEnum EnumAsItsText { get; set; }
+        public List<WrappedNumber> WrappedList { get; set; }
+        public OperationsDetails Details { get; set; }
         public decimal PriceAsCents { get; set; }
         public decimal? NullablePriceAsCents { get; set; }
         public decimal? UnconvertedNullableDecimal { get; set; }
@@ -354,6 +490,11 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
                 Wrapped = new WrappedNumber(id * 100),
                 NullableWrapped = id % 2 == 0 ? null : new WrappedNumber(id * 100),
                 WrappedText = new WrappedText("N" + id * 100),
+                NullableWrappedText = id % 2 == 0 ? null : new WrappedText("N" + id * 100),
+                WrappedByMethod = new WrappedNumber(id % 3 * 10),
+                EnumAsItsText = enumValue,
+                WrappedList = [new WrappedNumber(id), new WrappedNumber(1000 - id * 200)],
+                Details = new OperationsDetails { Wrapped = new WrappedNumber(700 - id * 100) },
                 PriceAsCents = id * 1.25m,
                 NullablePriceAsCents = id % 2 == 0 ? null : id * 1.25m,
                 UnconvertedNullableDecimal = id % 3 == 0 ? null : id == 1 ? 1.25m : 99m,

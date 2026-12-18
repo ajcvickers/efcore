@@ -10,7 +10,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
 {
     // An expression that is the value converter's own conversion to the provider, applied to a value-converted value, is the
     // provider value itself: the Ticks of a DateTime that is stored as its ticks, or the member of a wrapper type that is stored
-    // as what it wraps. It needs no translation of the member or method, and it is the column as it is stored.
+    // as what it wraps. It needs no translation of the member or method, and it is the column as it is stored. A conversion
+    // that uses the context is never matched, since no expression in a query contains the parameter that stands for it.
     private bool TryBindToProviderValue(
         Expression node,
         Expression? operand,
@@ -19,8 +20,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     {
         if (operand is not null
             && translatedOperand is SqlExpression { TypeMapping: { Converter: { ConvertsNulls: false } converter } typeMapping } sqlOperand
-            && converter.ConvertToProviderExpression is { Parameters: [var parameter, var context], Body: var body }
-            && !UsesContext(body, context)
+            && converter.ConvertToProviderExpression is { Parameters: [var parameter, _], Body: var body }
             && body.NodeType == node.NodeType
             && body.Type == node.Type
             && parameter.Type == operand.Type
