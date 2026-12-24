@@ -265,7 +265,8 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor
                         excludedColumnsBySourceMember);
                 }
 
-                value = _sqlExpressionFactory.ApplyTypeMapping(value, column.StoreTypeMapping)!;
+                value = _sqlExpressionFactory.ApplyTypeMapping(
+                    _sqlTranslator.ConvertToStoredNull(value, column.StoreTypeMapping), column.StoreTypeMapping)!;
                 setters.Add(new MergeColumnSetter(column.Name, value));
             }
 

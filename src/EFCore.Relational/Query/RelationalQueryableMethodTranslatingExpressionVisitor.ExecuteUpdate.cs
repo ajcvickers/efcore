@@ -762,7 +762,7 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor
                 RelationalTypeMapping typeMapping)
                 => TranslateSetterValueSelector(source, valueSelector, type) is SqlExpression translatedSelector
                     // Apply the type mapping of the column (translated from the property selector above) to the value
-                    ? _sqlExpressionFactory.ApplyTypeMapping(translatedSelector, typeMapping)
+                    ? _sqlExpressionFactory.ApplyTypeMapping(_sqlTranslator.ConvertToStoredNull(translatedSelector, typeMapping), typeMapping)
                     : throw new InvalidOperationException(RelationalStrings.InvalidValueInSetProperty(valueSelector.Print()));
 
             Expression TranslateSetterValueSelector(

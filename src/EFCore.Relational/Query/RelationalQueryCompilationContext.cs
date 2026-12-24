@@ -21,6 +21,10 @@ public class RelationalQueryCompilationContext : QueryCompilationContext
     // The map behind each list of provider values that the query has as a runtime parameter, by the name of the parameter.
     internal Dictionary<string, ProviderValueMapFormat> ProviderValueLists { get; } = [];
 
+    // The type mapping for expressions whose stored nulls are null again, by the original one, so that equal expressions stay equal.
+    internal Dictionary<RelationalTypeMapping, RelationalTypeMapping> TypeMappingsWithoutNullConversion { get; }
+        = new(ReferenceEqualityComparer.Instance);
+
     // The whole query as it is before translation.
     internal Expression? RootExpression { get; set; }
 
