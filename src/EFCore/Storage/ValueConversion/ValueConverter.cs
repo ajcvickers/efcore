@@ -163,6 +163,23 @@ public abstract class ValueConverter
             }
         }
 
+        if (providerValueSemantics?.Format is ProviderValueExpressionFormat { ConvertFromProviderExpression: var formatExpression })
+        {
+            var modelClrType = convertToProviderExpression.Parameters[0].Type.UnwrapNullableType();
+            var providerClrType = convertToProviderExpression.ReturnType.UnwrapNullableType();
+            var formatModelClrType = formatExpression.ReturnType.UnwrapNullableType();
+            var formatProviderClrType = formatExpression.Parameters[0].Type.UnwrapNullableType();
+            if (formatModelClrType != modelClrType
+                || formatProviderClrType != providerClrType)
+            {
+                throw new ArgumentException(
+                    CoreStrings.ProviderValueExpressionFormatWrongTypes(
+                        formatModelClrType.ShortDisplayName(), formatProviderClrType.ShortDisplayName(),
+                        modelClrType.ShortDisplayName(), providerClrType.ShortDisplayName()),
+                    nameof(providerValueSemantics));
+            }
+        }
+
         ProviderValueSemantics = providerValueSemantics;
     }
 

@@ -1688,6 +1688,9 @@
   <data name="PropertyWrongType" xml:space="preserve">
     <value>The property '{property}' cannot be removed from the type '{type}' because it is declared on the '{otherType}' type.</value>
   </data>
+  <data name="ProviderValueExpressionFormatWrongTypes" xml:space="preserve">
+    <value>The format of the provider values has expressions that convert between '{formatModelType}' and '{formatProviderType}', but the value converter converts between '{modelType}' and '{providerType}'. The types must be the same.</value>
+  </data>
   <data name="ProviderValueMapDuplicateProviderValue" xml:space="preserve">
     <value>The provider value '{providerValue}' is in the map of provider values more than once. Each provider value stands for one model value.</value>
   </data>

@@ -4553,6 +4553,9 @@
           "Member": "static string PropertyWrongType(object? property, object? type, object? otherType);"
         },
         {
+          "Member": "static string ProviderValueExpressionFormatWrongTypes(object? formatModelType, object? formatProviderType, object? modelType, object? providerType);"
+        },
+        {
           "Member": "static string ProviderValueMapDuplicateProviderValue(object? providerValue);"
         },
         {
@@ -20264,6 +20267,38 @@
         },
         {
           "Member": "virtual Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter ValueConverter { get; }"
+        }
+      ]
+    },
+    {
+      "Type": "abstract class Microsoft.EntityFrameworkCore.Storage.ValueConversion.ProviderValueExpressionFormat : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ProviderValueFormat",
+      "Methods": [
+        {
+          "Member": "ProviderValueExpressionFormat(System.Linq.Expressions.LambdaExpression convertFromProviderExpression, System.Linq.Expressions.LambdaExpression? convertToProviderExpression);"
+        }
+      ],
+      "Properties": [
+        {
+          "Member": "virtual System.Linq.Expressions.LambdaExpression ConvertFromProviderExpression { get; }"
+        },
+        {
+          "Member": "virtual System.Linq.Expressions.LambdaExpression? ConvertToProviderExpression { get; }"
+        }
+      ]
+    },
+    {
+      "Type": "class Microsoft.EntityFrameworkCore.Storage.ValueConversion.ProviderValueExpressionFormat<TModel, TProvider> : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ProviderValueExpressionFormat",
+      "Methods": [
+        {
+          "Member": "ProviderValueExpressionFormat(System.Linq.Expressions.Expression<System.Func<TProvider, TModel>> convertFromProviderExpression, System.Linq.Expressions.Expression<System.Func<TModel, TProvider>>? convertToProviderExpression = null);"
+        }
+      ],
+      "Properties": [
+        {
+          "Member": "virtual System.Linq.Expressions.Expression<System.Func<TProvider, TModel>> ConvertFromProviderExpression { get; }"
+        },
+        {
+          "Member": "virtual System.Linq.Expressions.Expression<System.Func<TModel, TProvider>>? ConvertToProviderExpression { get; }"
         }
       ]
     },

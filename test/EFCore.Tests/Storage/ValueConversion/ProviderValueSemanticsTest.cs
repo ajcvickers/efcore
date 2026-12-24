@@ -385,6 +385,48 @@ public class ProviderValueSemanticsTest
     }
 
     [Fact]
+    public void Expression_format_must_convert_the_types_that_the_converter_converts()
+    {
+        Assert.StartsWith(
+            CoreStrings.ProviderValueExpressionFormatWrongTypes("double", "long", "decimal", "long"),
+            Assert.Throws<ArgumentException>(
+                () => new ValueConverter<decimal, long>(
+                    v => (long)(v * 100m),
+                    v => v / 100m,
+                    mappingHints: null,
+                    new ProviderValueSemantics(
+                        preservesEquality: true,
+                        preservesOrder: true,
+                        new ProviderValueExpressionFormat<double, long>(v => v / 100.0)))).Message);
+
+        Assert.StartsWith(
+            CoreStrings.ProviderValueExpressionFormatWrongTypes("decimal", "int", "decimal", "long"),
+            Assert.Throws<ArgumentException>(
+                () => new ValueConverter<decimal, long>(
+                    v => (long)(v * 100m),
+                    v => v / 100m,
+                    mappingHints: null,
+                    new ProviderValueSemantics(
+                        preservesEquality: true,
+                        preservesOrder: true,
+                        new ProviderValueExpressionFormat<decimal, int>(v => v / 100m)))).Message);
+    }
+
+    [Fact]
+    public void Expression_format_can_have_nullable_types_where_the_converter_does_not()
+    {
+        var format = new ProviderValueExpressionFormat<decimal?, long?>(v => v / 100m);
+
+        var converter = new ValueConverter<decimal, long>(
+            v => (long)(v * 100m),
+            v => v / 100m,
+            mappingHints: null,
+            new ProviderValueSemantics(preservesEquality: true, preservesOrder: true, format));
+
+        Assert.Same(format, converter.ProviderValueSemantics!.Format);
+    }
+
+    [Fact]
     public void Value_map_must_give_other_values_a_model_value_of_the_type_that_the_converter_converts()
         => Assert.StartsWith(
             CoreStrings.ProviderValueMapWrongOtherValuesType("Other", "int"),

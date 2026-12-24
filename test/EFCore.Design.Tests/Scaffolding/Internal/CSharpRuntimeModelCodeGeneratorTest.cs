@@ -249,6 +249,54 @@ public class CSharpRuntimeModelCodeGeneratorTest
         Assert.Equal((value as DateTime?)?.Kind, (format.OtherValuesModelValue as DateTime?)?.Kind);
     }
 
+    [Theory, InlineData(false, false), InlineData(false, true), InlineData(true, false), InlineData(true, true)]
+    public void Compiled_model_keeps_an_expression_format(bool nativeAot, bool withToProvider)
+    {
+        var builder = SqliteTestHelpers.Instance.CreateConventionBuilder();
+        var format = new ProviderValueExpressionFormat<decimal, long>(
+            v => v / 100m, withToProvider ? v => (long)(v * 100m) : null);
+        builder.Entity<MappedValueOwner<decimal>>().Property(e => e.Value).HasConversion(
+            (v, context) => (long)(v * 100m),
+            (v, context) => v / 100m,
+            new ProviderValueSemantics(preservesEquality: true, preservesOrder: true, format));
+
+        var compiledType = CompileModel(builder.FinalizeModel(designTime: true), nativeAot);
+        var compiledModel = (IModel)compiledType.GetProperty("Instance")!.GetValue(null)!;
+
+        using var runtimeServices = new ServiceCollection().AddEntityFrameworkSqlite().BuildServiceProvider();
+        runtimeServices.GetRequiredService<IModelRuntimeInitializer>().Initialize(compiledModel);
+        var compiledFormat = Assert.IsType<ProviderValueExpressionFormat<decimal, long>>(
+            compiledModel.FindEntityType(typeof(MappedValueOwner<decimal>))!.FindProperty(nameof(MappedValueOwner<>.Value))!
+                .GetTypeMapping().ProviderValueSemantics!.Format);
+
+        Assert.Equal(12.34m, compiledFormat.ConvertFromProviderExpression.Compile()(1234L));
+        Assert.Equal(withToProvider ? 1234L : null, compiledFormat.ConvertToProviderExpression?.Compile()(12.34m));
+        Assert.Equal(format.ConvertFromProviderExpression, compiledFormat.ConvertFromProviderExpression, ExpressionEqualityComparer.Instance);
+    }
+
+    [Theory, InlineData(false), InlineData(true)]
+    public void Compiled_model_keeps_the_value_of_a_variable_that_an_expression_format_captures(bool nativeAot)
+    {
+        var divisor = 100m;
+        var builder = SqliteTestHelpers.Instance.CreateConventionBuilder();
+        builder.Entity<MappedValueOwner<decimal>>().Property(e => e.Value).HasConversion(
+            (v, context) => (long)(v * 100m),
+            (v, context) => v / 100m,
+            new ProviderValueSemantics(
+                preservesEquality: true, preservesOrder: true, new ProviderValueExpressionFormat<decimal, long>(v => v / divisor)));
+
+        var compiledType = CompileModel(builder.FinalizeModel(designTime: true), nativeAot);
+        var compiledModel = (IModel)compiledType.GetProperty("Instance")!.GetValue(null)!;
+
+        using var runtimeServices = new ServiceCollection().AddEntityFrameworkSqlite().BuildServiceProvider();
+        runtimeServices.GetRequiredService<IModelRuntimeInitializer>().Initialize(compiledModel);
+        var format = Assert.IsType<ProviderValueExpressionFormat<decimal, long>>(
+            compiledModel.FindEntityType(typeof(MappedValueOwner<decimal>))!.FindProperty(nameof(MappedValueOwner<>.Value))!
+                .GetTypeMapping().ProviderValueSemantics!.Format);
+
+        Assert.Equal(12.34m, format.ConvertFromProviderExpression.Compile()(1234L));
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public void Compiled_model_is_not_generated_when_a_value_map_has_a_model_value_that_cannot_be_written(bool nativeAot)
     {

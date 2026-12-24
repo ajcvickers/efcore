@@ -3129,6 +3129,14 @@ namespace Microsoft.EntityFrameworkCore.Diagnostics
                 property, type, otherType);
 
         /// <summary>
+        ///     The format of the provider values has expressions that convert between '{formatModelType}' and '{formatProviderType}', but the value converter converts between '{modelType}' and '{providerType}'. The types must be the same.
+        /// </summary>
+        public static string ProviderValueExpressionFormatWrongTypes(object? formatModelType, object? formatProviderType, object? modelType, object? providerType)
+            => string.Format(
+                GetString("ProviderValueExpressionFormatWrongTypes", nameof(formatModelType), nameof(formatProviderType), nameof(modelType), nameof(providerType)),
+                formatModelType, formatProviderType, modelType, providerType);
+
+        /// <summary>
         ///     The provider value '{providerValue}' is in the map of provider values more than once. Each provider value stands for one model value.
         /// </summary>
         public static string ProviderValueMapDuplicateProviderValue(object? providerValue)
