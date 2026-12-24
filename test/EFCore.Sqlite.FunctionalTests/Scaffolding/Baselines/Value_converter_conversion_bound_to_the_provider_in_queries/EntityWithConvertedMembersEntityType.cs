@@ -69,6 +69,7 @@ public partial class EntityWithConvertedMembersEntityType
             mappingInfo: new RelationalTypeMappingInfo(
                 storeTypeName: "INTEGER"));
         id.SetCurrentValueComparer(new EntryCurrentValueComparer<int>(id));
+        id.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.Id", "TestNamespace") });
 
         var kind = runtimeEntityType.AddProperty(
             "Kind",
@@ -106,11 +107,12 @@ public partial class EntityWithConvertedMembersEntityType
             providerValueComparer: DefaultValueComparer<int>.Default,
             mappingInfo: new RelationalTypeMappingInfo(
                 storeTypeName: "INTEGER"),
-            converter: new CompositeValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind, int>(new ValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind>(CompiledModelRelationalTestBase.ConvertedKind (CompiledModelRelationalTestBase.WrappedKind v, DbContext context) => v.Value, CompiledModelRelationalTestBase.WrappedKind (CompiledModelRelationalTestBase.ConvertedKind v, DbContext context) => new CompiledModelRelationalTestBase.WrappedKind(v)), new ValueConverter<CompiledModelRelationalTestBase.ConvertedKind, int>(int (CompiledModelRelationalTestBase.ConvertedKind value, DbContext context) => ((int)value), CompiledModelRelationalTestBase.ConvertedKind (int value, DbContext context) => ((CompiledModelRelationalTestBase.ConvertedKind)value)), (ConverterMappingHints)(null)),
+            converter: new CompositeValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind, int>(new ValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind>(CompiledModelRelationalTestBase.ConvertedKind (CompiledModelRelationalTestBase.WrappedKind v, DbContext context) => v.Value, CompiledModelRelationalTestBase.WrappedKind (CompiledModelRelationalTestBase.ConvertedKind v, DbContext context) => new CompiledModelRelationalTestBase.WrappedKind(v)), new ValueConverter<CompiledModelRelationalTestBase.ConvertedKind, int>(int (CompiledModelRelationalTestBase.ConvertedKind value, DbContext context) => ((int)value), CompiledModelRelationalTestBase.ConvertedKind (int value, DbContext context) => ((CompiledModelRelationalTestBase.ConvertedKind)value), default(ConverterMappingHints), new ProviderValueSemantics(true, true, default(ProviderValueFormat))), (ConverterMappingHints)(null)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<CompiledModelRelationalTestBase.WrappedKind, int>(
                 JsonInt32ReaderWriter.Instance,
-                new CompositeValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind, int>(new ValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind>(CompiledModelRelationalTestBase.ConvertedKind (CompiledModelRelationalTestBase.WrappedKind v, DbContext context) => v.Value, CompiledModelRelationalTestBase.WrappedKind (CompiledModelRelationalTestBase.ConvertedKind v, DbContext context) => new CompiledModelRelationalTestBase.WrappedKind(v)), new ValueConverter<CompiledModelRelationalTestBase.ConvertedKind, int>(int (CompiledModelRelationalTestBase.ConvertedKind value, DbContext context) => ((int)value), CompiledModelRelationalTestBase.ConvertedKind (int value, DbContext context) => ((CompiledModelRelationalTestBase.ConvertedKind)value)), (ConverterMappingHints)(null))));
+                new ValueConverter<CompiledModelRelationalTestBase.WrappedKind, int>(int (CompiledModelRelationalTestBase.WrappedKind v, DbContext context) => ((int)(v.Value)), CompiledModelRelationalTestBase.WrappedKind (int value, DbContext context) => new CompiledModelRelationalTestBase.WrappedKind(((CompiledModelRelationalTestBase.ConvertedKind)value)))));
         kind.SetSentinelFromProviderValue(0);
+        kind.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.Kind", "TestNamespace") });
 
         var when = runtimeEntityType.AddProperty(
             "When",
@@ -149,11 +151,12 @@ public partial class EntityWithConvertedMembersEntityType
             providerValueComparer: DefaultValueComparer<long>.Default,
             mappingInfo: new RelationalTypeMappingInfo(
                 storeTypeName: "INTEGER"),
-            converter: new ValueConverter<DateTime, long>(long (DateTime v, DbContext context) => v.Ticks, DateTime (long v, DbContext context) => new DateTime(v)),
+            converter: new ValueConverter<DateTime, long>(long (DateTime v, DbContext context) => v.Ticks, DateTime (long v, DbContext context) => new DateTime(v), default(ConverterMappingHints), new ProviderValueSemantics(true, true, ProviderValueFormat.Ticks)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<DateTime, long>(
                 JsonInt64ReaderWriter.Instance,
                 new ValueConverter<DateTime, long>(long (DateTime v, DbContext context) => v.Ticks, DateTime (long v, DbContext context) => new DateTime(v))));
         when.SetSentinelFromProviderValue(0L);
+        when.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.When", "TestNamespace") });
 
         var wrapped = runtimeEntityType.AddProperty(
             "Wrapped",
@@ -196,6 +199,7 @@ public partial class EntityWithConvertedMembersEntityType
                 JsonInt32ReaderWriter.Instance,
                 new ValueConverter<CompiledModelRelationalTestBase.WrappedNumber, int>(int (CompiledModelRelationalTestBase.WrappedNumber v, DbContext context) => v.Value, CompiledModelRelationalTestBase.WrappedNumber (int v, DbContext context) => new CompiledModelRelationalTestBase.WrappedNumber(v))));
         wrapped.SetSentinelFromProviderValue(0);
+        wrapped.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.Wrapped", "TestNamespace") });
 
         var wrappedText = runtimeEntityType.AddProperty(
             "WrappedText",
@@ -235,6 +239,7 @@ public partial class EntityWithConvertedMembersEntityType
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<CompiledModelRelationalTestBase.WrappedText, string>(
                 JsonStringReaderWriter.Instance,
                 new ValueConverter<CompiledModelRelationalTestBase.WrappedText, string>(string (CompiledModelRelationalTestBase.WrappedText v, DbContext context) => v.AsText(), CompiledModelRelationalTestBase.WrappedText (string v, DbContext context) => new CompiledModelRelationalTestBase.WrappedText(v))));
+        wrappedText.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.WrappedText", "TestNamespace") });
 
         var key = runtimeEntityType.AddKey(
             new[] { id });
