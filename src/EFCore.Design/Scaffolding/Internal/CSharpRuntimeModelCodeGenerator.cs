@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore.Design.Internal;
 using Microsoft.EntityFrameworkCore.Internal;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Microsoft.EntityFrameworkCore.Query.Internal;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
 
 namespace Microsoft.EntityFrameworkCore.Scaffolding.Internal;
 
@@ -1173,19 +1174,25 @@ public class CSharpRuntimeModelCodeGenerator : ICompiledModelCodeGenerator
     }
 
     // The converter of the property, or of its elements, that describes its provider values with a value that is not a constant
-    // that code can be generated for, such as an instance of a class.
+    // that code can be generated for, such as an instance of a class. A composed converter describes nothing of the kind itself, but
+    // the converters that it is made of can.
     private ValueConverter? FindConverterWithUnsupportedSemantics(IProperty property)
     {
         var typeMapping = property.GetTypeMapping();
-        return IsUnsupported(typeMapping.Converter)
-            ? typeMapping.Converter
-            : IsUnsupported(typeMapping.ElementTypeMapping?.Converter)
-                ? typeMapping.ElementTypeMapping!.Converter
-                : null;
+        return FindUnsupported(typeMapping.Converter) ?? FindUnsupported(typeMapping.ElementTypeMapping?.Converter);
 
-        bool IsUnsupported(ValueConverter? converter)
+        ValueConverter? FindUnsupported(ValueConverter? converter)
+            => converter is ICompositeValueConverter composite
+                ? FindUnsupported(composite.FirstConverter) ?? FindUnsupported(composite.SecondConverter)
+                : converter is not null && IsUnsupported(converter)
+                    ? converter
+                    : null;
+
+        bool IsUnsupported(ValueConverter converter)
         {
-            if (converter?.ProviderValueSemantics is not { } semantics)
+            // A converter that is referenced is not written, whatever it describes.
+            if (converter.ProviderValueSemantics is not { } semantics
+                || CSharpRuntimeAnnotationCodeGenerator.IsInstanceConverter(converter))
             {
                 return false;
             }

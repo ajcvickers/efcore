@@ -1313,15 +1313,7 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
     [Fact]
     public virtual Task Value_converter_conversion_bound_to_the_provider_in_queries()
         => Test(
-            modelBuilder => modelBuilder.Entity<EntityWithConvertedMembers>(
-                eb =>
-                {
-                    eb.Property(e => e.Id).ValueGeneratedNever();
-                    eb.Property(e => e.Wrapped).HasConversion(v => v.Value, v => new WrappedNumber(v));
-                    eb.Property(e => e.WrappedText).HasConversion(v => v.AsText(), v => new WrappedText(v));
-                    eb.Property(e => e.When).HasConversion<DateTimeToTicksConverter>();
-                    eb.Property(e => e.Kind).HasConversion(v => v.Value, v => new WrappedKind(v));
-                }),
+            BuildModelWithConvertedMembers,
             model =>
             {
                 var entityType = model.FindEntityType(typeof(EntityWithConvertedMembers))!;
@@ -1335,6 +1327,12 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                 Assert.Equal(typeof(WrappedKind), kindConverter.FirstConverter.ModelClrType);
                 Assert.Equal(typeof(ConvertedKind), kindConverter.FirstConverter.ProviderClrType);
                 Assert.Equal(typeof(ConvertedKind), kindConverter.SecondConverter.ModelClrType);
+
+                // What a query compares by after binding the first is what the second says of its provider values.
+                var durationConverter = Assert.IsAssignableFrom<ICompositeValueConverter>(
+                    entityType.FindProperty(nameof(EntityWithConvertedMembers.Duration))!.GetTypeMapping().Converter);
+                Assert.True(durationConverter.SecondConverter.ProviderValueSemantics!.PreservesEquality);
+                Assert.False(durationConverter.SecondConverter.ProviderValueSemantics!.PreservesOrder);
 #pragma warning restore EF1001
             },
             async c =>
@@ -1343,17 +1341,17 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                     new EntityWithConvertedMembers
                     {
                         Id = 1, Wrapped = new WrappedNumber(100), WrappedText = new WrappedText("N1"), When = new DateTime(2020, 1, 1),
-                        Kind = new WrappedKind(ConvertedKind.First)
+                        Kind = new WrappedKind(ConvertedKind.First), Duration = TimeSpan.FromHours(3)
                     },
                     new EntityWithConvertedMembers
                     {
                         Id = 2, Wrapped = new WrappedNumber(200), WrappedText = new WrappedText("M2"), When = new DateTime(2022, 1, 1),
-                        Kind = new WrappedKind(ConvertedKind.Second)
+                        Kind = new WrappedKind(ConvertedKind.Second), Duration = TimeSpan.FromHours(2)
                     },
                     new EntityWithConvertedMembers
                     {
                         Id = 3, Wrapped = new WrappedNumber(300), WrappedText = new WrappedText("N3"), When = new DateTime(2024, 1, 1),
-                        Kind = new WrappedKind(ConvertedKind.Third)
+                        Kind = new WrappedKind(ConvertedKind.Third), Duration = TimeSpan.FromHours(1)
                     });
                 await c.SaveChangesAsync();
                 c.ChangeTracker.Clear();
@@ -1376,6 +1374,40 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                     [2, 3],
                     await c.Set<EntityWithConvertedMembers>().Where(e => e.Kind.Value >= kind).OrderBy(e => e.Id).Select(e => e.Id)
                         .ToListAsync());
+
+                // The ticks are stored as bytes, by a second converter.
+                var duration = TimeSpan.FromHours(2).Ticks;
+                Assert.Equal(
+                    [2, 1],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.Duration.Ticks >= duration).OrderBy(e => e.Duration.Ticks)
+                        .Select(e => e.Id).ToListAsync());
+
+                using var runtimeModelContext
+                    = CreateContextFactory<DbContext>(BuildModelWithConvertedMembers, IgnoreProviderValueWarning).CreateDbContext();
+                Assert.NotSame(c.Model, runtimeModelContext.Model);
+                Assert.Equal(DurationQuery(runtimeModelContext), DurationQuery(c));
+
+                string DurationQuery(DbContext context)
+                    => context.Set<EntityWithConvertedMembers>().Where(e => e.Duration.Ticks >= duration).OrderBy(e => e.Duration.Ticks)
+                        .Select(e => e.Id).ToQueryString();
+            },
+            IgnoreProviderValueWarning);
+
+    // The bytes of a number that can be negative do not sort like the number, and there is no SQL that converts them back.
+    private static void IgnoreProviderValueWarning(DbContextOptionsBuilder builder)
+        => builder.ConfigureWarnings(w => w.Ignore(CoreEventId.ProviderValueUsedInQueryWarning));
+
+    private static void BuildModelWithConvertedMembers(ModelBuilder modelBuilder)
+        => modelBuilder.Entity<EntityWithConvertedMembers>(
+            eb =>
+            {
+                eb.Property(e => e.Id).ValueGeneratedNever();
+                eb.Property(e => e.Wrapped).HasConversion(v => v.Value, v => new WrappedNumber(v));
+                eb.Property(e => e.WrappedText).HasConversion(v => v.AsText(), v => new WrappedText(v));
+                eb.Property(e => e.When).HasConversion<DateTimeToTicksConverter>();
+                eb.Property(e => e.Kind).HasConversion(v => v.Value, v => new WrappedKind(v));
+                eb.Property(e => e.Duration).HasConversion(
+                    new TimeSpanToTicksConverter().ComposeWith(new NumberToBytesConverter<long>()));
             });
 
     [Fact]
@@ -1869,6 +1901,7 @@ public partial class DbContextModel
         public WrappedText WrappedText { get; set; } = null!;
         public DateTime When { get; set; }
         public WrappedKind Kind { get; set; }
+        public TimeSpan Duration { get; set; }
     }
 
     public class OwnerWithComplex

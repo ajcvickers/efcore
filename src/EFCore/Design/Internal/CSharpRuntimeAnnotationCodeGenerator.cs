@@ -4,6 +4,7 @@
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Microsoft.EntityFrameworkCore.Storage.Internal;
 using Microsoft.EntityFrameworkCore.Storage.Json;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
 
 namespace Microsoft.EntityFrameworkCore.Design.Internal;
 
@@ -392,6 +393,31 @@ public class CSharpRuntimeAnnotationCodeGenerator(CSharpRuntimeAnnotationCodeGen
         }
 
         var mainBuilder = parameters.MainBuilder;
+
+        // A composed converter is written as the converters that it is made of, since a query can bind the first of them. Each is
+        // written as it would be by itself. The copy that only converts values has no use for the parts.
+        if (!forConversionOnly
+            && converter is ICompositeValueConverter composite)
+        {
+            AddNamespace(converter.GetType(), parameters.Namespaces);
+
+            mainBuilder
+                .Append("new ")
+                .Append(codeHelper.Reference(converter.GetType()))
+                .AppendLine("(")
+                .IncrementIndent();
+
+            Create(composite.FirstConverter, parameters, codeHelper);
+            mainBuilder.AppendLine(",");
+            Create(composite.SecondConverter, parameters, codeHelper);
+
+            mainBuilder
+                .Append(")")
+                .DecrementIndent();
+
+            return;
+        }
+
         var constructor = converter.GetType().GetDeclaredConstructor([typeof(JsonValueReaderWriter)]);
         var jsonReaderWriterProperty = converter.GetType().GetProperty(nameof(CollectionToJsonStringConverter<>.JsonReaderWriter));
         if (constructor == null
@@ -430,23 +456,36 @@ public class CSharpRuntimeAnnotationCodeGenerator(CSharpRuntimeAnnotationCodeGen
         }
     }
 
-    private static bool TryCreateInstanceConverter(
-        ValueConverter converter,
-        CSharpRuntimeAnnotationCodeGeneratorParameters parameters,
-        ICSharpHelper codeHelper)
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    public static bool IsInstanceConverter(ValueConverter converter)
     {
         // Built-in value converters expose a cached singleton via a public static Instance property. When the model uses that
         // singleton, the generated code can simply reference it instead of reconstructing the converter from its expressions.
         var converterType = converter.GetType();
         var instanceProperty = converterType.GetProperty(
             "Instance", BindingFlags.Public | BindingFlags.Static);
-        if (instanceProperty == null
-            || !converterType.IsAssignableFrom(instanceProperty.PropertyType)
-            || !ReferenceEquals(converter, instanceProperty.GetValue(null)))
+
+        return instanceProperty != null
+            && converterType.IsAssignableFrom(instanceProperty.PropertyType)
+            && ReferenceEquals(converter, instanceProperty.GetValue(null));
+    }
+
+    private static bool TryCreateInstanceConverter(
+        ValueConverter converter,
+        CSharpRuntimeAnnotationCodeGeneratorParameters parameters,
+        ICSharpHelper codeHelper)
+    {
+        if (!IsInstanceConverter(converter))
         {
             return false;
         }
 
+        var converterType = converter.GetType();
         AddNamespace(converterType, parameters.Namespaces);
         parameters.MainBuilder
             .Append(codeHelper.Reference(converterType))

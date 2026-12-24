@@ -29,7 +29,7 @@ public partial class EntityWithConvertedMembersEntityType
             "Microsoft.EntityFrameworkCore.Scaffolding.CompiledModelRelationalTestBase+EntityWithConvertedMembers",
             typeof(CompiledModelRelationalTestBase.EntityWithConvertedMembers),
             baseEntityType,
-            propertyCount: 5,
+            propertyCount: 6,
             keyCount: 1);
 
         var id = runtimeEntityType.AddProperty(
@@ -68,6 +68,54 @@ public partial class EntityWithConvertedMembersEntityType
         id.TypeMapping = IntTypeMapping.Default;
         id.SetCurrentValueComparer(new EntryCurrentValueComparer<int>(id));
         id.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+        id.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.Id", "TestNamespace") });
+
+        var duration = runtimeEntityType.AddProperty(
+            "Duration",
+            typeof(TimeSpan),
+            propertyInfo: typeof(CompiledModelRelationalTestBase.EntityWithConvertedMembers).GetProperty("Duration", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+            fieldInfo: typeof(CompiledModelRelationalTestBase.EntityWithConvertedMembers).GetField("<Duration>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly));
+        duration.SetGetter(
+            TimeSpan (CompiledModelRelationalTestBase.EntityWithConvertedMembers instance) => EntityWithConvertedMembersUnsafeAccessors.Duration(instance),
+            bool (CompiledModelRelationalTestBase.EntityWithConvertedMembers instance) => EntityWithConvertedMembersUnsafeAccessors.Duration(instance) == default(TimeSpan));
+        duration.SetSetter(
+            CompiledModelRelationalTestBase.EntityWithConvertedMembers (CompiledModelRelationalTestBase.EntityWithConvertedMembers instance, TimeSpan value) =>
+            {
+                EntityWithConvertedMembersUnsafeAccessors.Duration(instance) = value;
+                return instance;
+            });
+        duration.SetMaterializationSetter(
+            CompiledModelRelationalTestBase.EntityWithConvertedMembers (CompiledModelRelationalTestBase.EntityWithConvertedMembers instance, TimeSpan value) =>
+            {
+                EntityWithConvertedMembersUnsafeAccessors.Duration(instance) = value;
+                return instance;
+            });
+        duration.SetAccessors(
+            TimeSpan (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.Duration(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
+            TimeSpan (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.Duration(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
+            TimeSpan (IInternalEntry entry) => entry.ReadOriginalValue<TimeSpan>(duration, 1),
+            TimeSpan (IInternalEntry entry) => entry.GetCurrentValue<TimeSpan>(duration));
+        duration.SetPropertyIndexes(
+            index: 1,
+            originalValueIndex: 1,
+            shadowIndex: -1,
+            relationshipIndex: -1,
+            storeGenerationIndex: -1);
+        duration.TypeMapping = SqlServerByteArrayTypeMapping.Default.Clone(
+            comparer: DefaultValueComparer<TimeSpan>.Default,
+            providerValueComparer: ValueComparer<byte[]>.DefaultWithStructuralComparisons,
+            mappingInfo: new RelationalTypeMappingInfo(
+                storeTypeName: "varbinary(8)",
+                size: 8),
+            converter: new CompositeValueConverter<TimeSpan, long, byte[]>(
+                new ValueConverter<TimeSpan, long>(long (TimeSpan v, DbContext context) => v.Ticks, TimeSpan (long v, DbContext context) => new TimeSpan(v), default(ConverterMappingHints), new ProviderValueSemantics(true, true, ProviderValueFormat.Ticks)),
+                new ValueConverter<long, byte[]>(byte[] (long v, DbContext context) => NumberToBytesConverter<long>.ReverseLong(BitConverter.GetBytes(v)), long (byte[] v, DbContext context) => (v == null ? 0L : BitConverter.ToInt64(NumberToBytesConverter<long>.ReverseLong((v.Length == 0 ? new byte[8] : v)), 0)), default(ConverterMappingHints), new ProviderValueSemantics(true, false, default(ProviderValueFormat)))),
+            jsonValueReaderWriter: new JsonConvertedValueReaderWriter<TimeSpan, byte[]>(
+                JsonByteArrayReaderWriter.Instance,
+                new ValueConverter<TimeSpan, byte[]>(byte[] (TimeSpan v, DbContext context) => NumberToBytesConverter<long>.ReverseLong(BitConverter.GetBytes(v.Ticks)), TimeSpan (byte[] v, DbContext context) => new TimeSpan((v == null ? 0L : BitConverter.ToInt64(NumberToBytesConverter<long>.ReverseLong((v.Length == 0 ? new byte[8] : v)), 0))))));
+        duration.SetSentinelFromProviderValue(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 });
+        duration.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+        duration.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.Duration", "TestNamespace") });
 
         var kind = runtimeEntityType.AddProperty(
             "Kind",
@@ -92,23 +140,26 @@ public partial class EntityWithConvertedMembersEntityType
         kind.SetAccessors(
             CompiledModelRelationalTestBase.WrappedKind (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.Kind(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
             CompiledModelRelationalTestBase.WrappedKind (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.Kind(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
-            CompiledModelRelationalTestBase.WrappedKind (IInternalEntry entry) => entry.ReadOriginalValue<CompiledModelRelationalTestBase.WrappedKind>(kind, 1),
+            CompiledModelRelationalTestBase.WrappedKind (IInternalEntry entry) => entry.ReadOriginalValue<CompiledModelRelationalTestBase.WrappedKind>(kind, 2),
             CompiledModelRelationalTestBase.WrappedKind (IInternalEntry entry) => entry.GetCurrentValue<CompiledModelRelationalTestBase.WrappedKind>(kind));
         kind.SetPropertyIndexes(
-            index: 1,
-            originalValueIndex: 1,
+            index: 2,
+            originalValueIndex: 2,
             shadowIndex: -1,
             relationshipIndex: -1,
             storeGenerationIndex: -1);
         kind.TypeMapping = IntTypeMapping.Default.Clone(
             comparer: ValueComparer<CompiledModelRelationalTestBase.WrappedKind>.Default,
             providerValueComparer: DefaultValueComparer<int>.Default,
-            converter: new CompositeValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind, int>(new ValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind>(CompiledModelRelationalTestBase.ConvertedKind (CompiledModelRelationalTestBase.WrappedKind v, DbContext context) => v.Value, CompiledModelRelationalTestBase.WrappedKind (CompiledModelRelationalTestBase.ConvertedKind v, DbContext context) => new CompiledModelRelationalTestBase.WrappedKind(v)), new ValueConverter<CompiledModelRelationalTestBase.ConvertedKind, int>(int (CompiledModelRelationalTestBase.ConvertedKind value, DbContext context) => ((int)value), CompiledModelRelationalTestBase.ConvertedKind (int value, DbContext context) => ((CompiledModelRelationalTestBase.ConvertedKind)value)), (ConverterMappingHints)(null)),
+            converter: new CompositeValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind, int>(
+                new ValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind>(CompiledModelRelationalTestBase.ConvertedKind (CompiledModelRelationalTestBase.WrappedKind v, DbContext context) => v.Value, CompiledModelRelationalTestBase.WrappedKind (CompiledModelRelationalTestBase.ConvertedKind v, DbContext context) => new CompiledModelRelationalTestBase.WrappedKind(v)),
+                EnumToNumberConverter<CompiledModelRelationalTestBase.ConvertedKind, int>.Instance),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<CompiledModelRelationalTestBase.WrappedKind, int>(
                 JsonInt32ReaderWriter.Instance,
-                new CompositeValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind, int>(new ValueConverter<CompiledModelRelationalTestBase.WrappedKind, CompiledModelRelationalTestBase.ConvertedKind>(CompiledModelRelationalTestBase.ConvertedKind (CompiledModelRelationalTestBase.WrappedKind v, DbContext context) => v.Value, CompiledModelRelationalTestBase.WrappedKind (CompiledModelRelationalTestBase.ConvertedKind v, DbContext context) => new CompiledModelRelationalTestBase.WrappedKind(v)), new ValueConverter<CompiledModelRelationalTestBase.ConvertedKind, int>(int (CompiledModelRelationalTestBase.ConvertedKind value, DbContext context) => ((int)value), CompiledModelRelationalTestBase.ConvertedKind (int value, DbContext context) => ((CompiledModelRelationalTestBase.ConvertedKind)value)), (ConverterMappingHints)(null))));
+                new ValueConverter<CompiledModelRelationalTestBase.WrappedKind, int>(int (CompiledModelRelationalTestBase.WrappedKind v, DbContext context) => ((int)(v.Value)), CompiledModelRelationalTestBase.WrappedKind (int value, DbContext context) => new CompiledModelRelationalTestBase.WrappedKind(((CompiledModelRelationalTestBase.ConvertedKind)value)))));
         kind.SetSentinelFromProviderValue(0);
         kind.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+        kind.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.Kind", "TestNamespace") });
 
         var when = runtimeEntityType.AddProperty(
             "When",
@@ -134,23 +185,24 @@ public partial class EntityWithConvertedMembersEntityType
         when.SetAccessors(
             DateTime (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.When(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
             DateTime (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.When(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
-            DateTime (IInternalEntry entry) => entry.ReadOriginalValue<DateTime>(when, 2),
+            DateTime (IInternalEntry entry) => entry.ReadOriginalValue<DateTime>(when, 3),
             DateTime (IInternalEntry entry) => entry.GetCurrentValue<DateTime>(when));
         when.SetPropertyIndexes(
-            index: 2,
-            originalValueIndex: 2,
+            index: 3,
+            originalValueIndex: 3,
             shadowIndex: -1,
             relationshipIndex: -1,
             storeGenerationIndex: -1);
         when.TypeMapping = SqlServerLongTypeMapping.Default.Clone(
             comparer: DefaultValueComparer<DateTime>.Default,
             providerValueComparer: DefaultValueComparer<long>.Default,
-            converter: new ValueConverter<DateTime, long>(long (DateTime v, DbContext context) => v.Ticks, DateTime (long v, DbContext context) => new DateTime(v)),
+            converter: new ValueConverter<DateTime, long>(long (DateTime v, DbContext context) => v.Ticks, DateTime (long v, DbContext context) => new DateTime(v), default(ConverterMappingHints), new ProviderValueSemantics(true, true, ProviderValueFormat.Ticks)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<DateTime, long>(
                 JsonInt64ReaderWriter.Instance,
                 new ValueConverter<DateTime, long>(long (DateTime v, DbContext context) => v.Ticks, DateTime (long v, DbContext context) => new DateTime(v))));
         when.SetSentinelFromProviderValue(0L);
         when.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+        when.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.When", "TestNamespace") });
 
         var wrapped = runtimeEntityType.AddProperty(
             "Wrapped",
@@ -175,11 +227,11 @@ public partial class EntityWithConvertedMembersEntityType
         wrapped.SetAccessors(
             CompiledModelRelationalTestBase.WrappedNumber (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.Wrapped(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
             CompiledModelRelationalTestBase.WrappedNumber (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.Wrapped(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
-            CompiledModelRelationalTestBase.WrappedNumber (IInternalEntry entry) => entry.ReadOriginalValue<CompiledModelRelationalTestBase.WrappedNumber>(wrapped, 3),
+            CompiledModelRelationalTestBase.WrappedNumber (IInternalEntry entry) => entry.ReadOriginalValue<CompiledModelRelationalTestBase.WrappedNumber>(wrapped, 4),
             CompiledModelRelationalTestBase.WrappedNumber (IInternalEntry entry) => entry.GetCurrentValue<CompiledModelRelationalTestBase.WrappedNumber>(wrapped));
         wrapped.SetPropertyIndexes(
-            index: 3,
-            originalValueIndex: 3,
+            index: 4,
+            originalValueIndex: 4,
             shadowIndex: -1,
             relationshipIndex: -1,
             storeGenerationIndex: -1);
@@ -192,6 +244,7 @@ public partial class EntityWithConvertedMembersEntityType
                 new ValueConverter<CompiledModelRelationalTestBase.WrappedNumber, int>(int (CompiledModelRelationalTestBase.WrappedNumber v, DbContext context) => v.Value, CompiledModelRelationalTestBase.WrappedNumber (int v, DbContext context) => new CompiledModelRelationalTestBase.WrappedNumber(v))));
         wrapped.SetSentinelFromProviderValue(0);
         wrapped.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+        wrapped.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.Wrapped", "TestNamespace") });
 
         var wrappedText = runtimeEntityType.AddProperty(
             "WrappedText",
@@ -216,11 +269,11 @@ public partial class EntityWithConvertedMembersEntityType
         wrappedText.SetAccessors(
             CompiledModelRelationalTestBase.WrappedText (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.WrappedText(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
             CompiledModelRelationalTestBase.WrappedText (IInternalEntry entry) => EntityWithConvertedMembersUnsafeAccessors.WrappedText(((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(entry.Entity))),
-            CompiledModelRelationalTestBase.WrappedText (IInternalEntry entry) => entry.ReadOriginalValue<CompiledModelRelationalTestBase.WrappedText>(wrappedText, 4),
+            CompiledModelRelationalTestBase.WrappedText (IInternalEntry entry) => entry.ReadOriginalValue<CompiledModelRelationalTestBase.WrappedText>(wrappedText, 5),
             CompiledModelRelationalTestBase.WrappedText (IInternalEntry entry) => entry.GetCurrentValue<CompiledModelRelationalTestBase.WrappedText>(wrappedText));
         wrappedText.SetPropertyIndexes(
-            index: 4,
-            originalValueIndex: 4,
+            index: 5,
+            originalValueIndex: 5,
             shadowIndex: -1,
             relationshipIndex: -1,
             storeGenerationIndex: -1);
@@ -237,6 +290,7 @@ public partial class EntityWithConvertedMembersEntityType
                 JsonStringReaderWriter.Instance,
                 new ValueConverter<CompiledModelRelationalTestBase.WrappedText, string>(string (CompiledModelRelationalTestBase.WrappedText v, DbContext context) => v.AsText(), CompiledModelRelationalTestBase.WrappedText (string v, DbContext context) => new CompiledModelRelationalTestBase.WrappedText(v))));
         wrappedText.AddAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.None);
+        wrappedText.AddRuntimeAnnotation("UnsafeAccessors", new[] { ("EntityWithConvertedMembersUnsafeAccessors.WrappedText", "TestNamespace") });
 
         var key = runtimeEntityType.AddKey(
             new[] { id });
@@ -248,6 +302,7 @@ public partial class EntityWithConvertedMembersEntityType
     public static void CreateAnnotations(RuntimeEntityType runtimeEntityType)
     {
         var id = runtimeEntityType.FindProperty("Id");
+        var duration = runtimeEntityType.FindProperty("Duration");
         var kind = runtimeEntityType.FindProperty("Kind");
         var when = runtimeEntityType.FindProperty("When");
         var wrapped = runtimeEntityType.FindProperty("Wrapped");
@@ -259,7 +314,7 @@ public partial class EntityWithConvertedMembersEntityType
             ISnapshot (IInternalEntry source) =>
             {
                 var structuralType = ((CompiledModelRelationalTestBase.EntityWithConvertedMembers)(source.Entity));
-                return ((ISnapshot)(new Snapshot<int, CompiledModelRelationalTestBase.WrappedKind, DateTime, CompiledModelRelationalTestBase.WrappedNumber, CompiledModelRelationalTestBase.WrappedText>(((ValueComparer<int>)(((IProperty)id).GetValueComparer())).Snapshot(source.GetCurrentValue<int>(id)), ((ValueComparer<CompiledModelRelationalTestBase.WrappedKind>)(((IProperty)kind).GetValueComparer())).Snapshot(source.GetCurrentValue<CompiledModelRelationalTestBase.WrappedKind>(kind)), ((ValueComparer<DateTime>)(((IProperty)when).GetValueComparer())).Snapshot(source.GetCurrentValue<DateTime>(when)), ((ValueComparer<CompiledModelRelationalTestBase.WrappedNumber>)(((IProperty)wrapped).GetValueComparer())).Snapshot(source.GetCurrentValue<CompiledModelRelationalTestBase.WrappedNumber>(wrapped)), (source.GetCurrentValue<CompiledModelRelationalTestBase.WrappedText>(wrappedText) == null ? null : ((ValueComparer<CompiledModelRelationalTestBase.WrappedText>)(((IProperty)wrappedText).GetValueComparer())).Snapshot(source.GetCurrentValue<CompiledModelRelationalTestBase.WrappedText>(wrappedText))))));
+                return ((ISnapshot)(new Snapshot<int, TimeSpan, CompiledModelRelationalTestBase.WrappedKind, DateTime, CompiledModelRelationalTestBase.WrappedNumber, CompiledModelRelationalTestBase.WrappedText>(((ValueComparer<int>)(((IProperty)id).GetValueComparer())).Snapshot(source.GetCurrentValue<int>(id)), ((ValueComparer<TimeSpan>)(((IProperty)duration).GetValueComparer())).Snapshot(source.GetCurrentValue<TimeSpan>(duration)), ((ValueComparer<CompiledModelRelationalTestBase.WrappedKind>)(((IProperty)kind).GetValueComparer())).Snapshot(source.GetCurrentValue<CompiledModelRelationalTestBase.WrappedKind>(kind)), ((ValueComparer<DateTime>)(((IProperty)when).GetValueComparer())).Snapshot(source.GetCurrentValue<DateTime>(when)), ((ValueComparer<CompiledModelRelationalTestBase.WrappedNumber>)(((IProperty)wrapped).GetValueComparer())).Snapshot(source.GetCurrentValue<CompiledModelRelationalTestBase.WrappedNumber>(wrapped)), (source.GetCurrentValue<CompiledModelRelationalTestBase.WrappedText>(wrappedText) == null ? null : ((ValueComparer<CompiledModelRelationalTestBase.WrappedText>)(((IProperty)wrappedText).GetValueComparer())).Snapshot(source.GetCurrentValue<CompiledModelRelationalTestBase.WrappedText>(wrappedText))))));
             });
         runtimeEntityType.SetStoreGeneratedValuesFactory(
             ISnapshot () => Snapshot.Empty);
@@ -276,11 +331,11 @@ public partial class EntityWithConvertedMembersEntityType
                 return ((ISnapshot)(new Snapshot<int>(((ValueComparer<int>)(((IProperty)id).GetKeyValueComparer())).Snapshot(source.GetCurrentValue<int>(id)))));
             });
         runtimeEntityType.SetCounts(new PropertyCounts(
-            propertyCount: 5,
+            propertyCount: 6,
             navigationCount: 0,
             complexPropertyCount: 0,
             complexCollectionCount: 0,
-            originalValueCount: 5,
+            originalValueCount: 6,
             shadowCount: 0,
             relationshipCount: 1,
             storeGeneratedCount: 0));
