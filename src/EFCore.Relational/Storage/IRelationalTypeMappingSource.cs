@@ -158,4 +158,25 @@ public interface IRelationalTypeMappingSource : ITypeMappingSource
     /// <param name="model">The model.</param>
     /// <returns>The type mapping, or <see langword="null" /> if none was found.</returns>
     RelationalTypeMapping? FindMapping(RelationalTypeMapping typeMapping, IModel model);
+
+    /// <summary>
+    ///     Finds the type mapping for the given <see cref="Type" /> with the store type and the conversion that were configured for it,
+    ///     as it would be found for a property with the same configuration.
+    /// </summary>
+    /// <remarks>
+    ///     If no conversion is given, then the one that was configured for the type with
+    ///     <see cref="ModelConfigurationBuilder.DefaultTypeMapping{TScalar}()" /> is used, if any.
+    /// </remarks>
+    /// <param name="type">The CLR type.</param>
+    /// <param name="model">The model.</param>
+    /// <param name="storeTypeName">The store type, or <see langword="null" /> to use the default one.</param>
+    /// <param name="providerClrType">The type to convert the values to, or <see langword="null" /> if it was not configured.</param>
+    /// <param name="converter">The converter to use, or <see langword="null" /> if it was not configured.</param>
+    /// <returns>The type mapping, or <see langword="null" /> if none was found.</returns>
+    RelationalTypeMapping? FindMapping(
+        Type type,
+        IModel model,
+        string? storeTypeName,
+        Type? providerClrType,
+        ValueConverter? converter);
 }

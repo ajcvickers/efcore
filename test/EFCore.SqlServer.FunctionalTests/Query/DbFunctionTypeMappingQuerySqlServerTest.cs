@@ -67,20 +67,6 @@ WHERE UPPER([i].[Color]) = UPPER(@color)
 """);
     }
 
-    public override async Task Parameter_of_unconfigured_function_has_the_default_type_mapping()
-    {
-        await base.Parameter_of_unconfigured_function_has_the_default_type_mapping();
-
-        AssertSql(
-            """
-@color='1'
-
-SELECT [i].[Id]
-FROM [Item] AS [i]
-WHERE [i].[Id] = ABS(@color) + 1
-""");
-    }
-
     public override async Task Parameter_of_another_type_than_the_type_mapping_has_the_default_type_mapping()
     {
         await base.Parameter_of_another_type_than_the_type_mapping_has_the_default_type_mapping();
@@ -174,6 +160,216 @@ FROM [dbo].[ItemsWithColor](@color) AS [i]
 """);
     }
 
+    public override async Task Parameter_is_converted_as_configured_for_the_function_parameter()
+    {
+        await base.Parameter_is_converted_as_configured_for_the_function_parameter();
+
+        AssertSql(
+            """
+@color='Green' (Nullable = false) (Size = 4000)
+
+SELECT [i].[Id]
+FROM [Item] AS [i]
+WHERE UPPER([i].[Color]) = UPPER(@color) OR (UPPER([i].[Color]) IS NULL AND UPPER(@color) IS NULL)
+""");
+    }
+
+    public override async Task Nullable_parameter_is_converted_as_configured_for_the_function_parameter()
+    {
+        await base.Nullable_parameter_is_converted_as_configured_for_the_function_parameter();
+
+        AssertSql(
+            """
+@color='Green' (Size = 4000)
+
+SELECT [i].[Id]
+FROM [Item] AS [i]
+WHERE UPPER([i].[Color]) = UPPER(@color) OR (UPPER([i].[Color]) IS NULL AND UPPER(@color) IS NULL)
+""");
+    }
+
+    public override async Task Constant_is_converted_as_configured_for_the_function_parameter()
+    {
+        await base.Constant_is_converted_as_configured_for_the_function_parameter();
+
+        AssertSql(
+            """
+SELECT [i].[Id]
+FROM [Item] AS [i]
+WHERE UPPER([i].[Color]) = UPPER(N'Green') OR (UPPER([i].[Color]) IS NULL AND UPPER(N'Green') IS NULL)
+""");
+    }
+
+    public override async Task Parameter_of_function_with_translation_is_converted_as_configured_for_the_function_parameter()
+    {
+        await base.Parameter_of_function_with_translation_is_converted_as_configured_for_the_function_parameter();
+
+        AssertSql(
+            """
+@color='Green' (Nullable = false) (Size = 4000)
+
+SELECT [i].[Id]
+FROM [Item] AS [i]
+WHERE UPPER([i].[Color]) = UPPER(@color)
+""");
+    }
+
+    public override async Task Value_returned_by_function_with_translation_is_read_as_configured_for_the_function()
+    {
+        await base.Value_returned_by_function_with_translation_is_read_as_configured_for_the_function();
+
+        AssertSql(
+            """
+@color='Green' (Nullable = false) (Size = 4000)
+
+SELECT LTRIM([i].[Color])
+FROM [Item] AS [i]
+WHERE LTRIM([i].[Color]) = @color
+""");
+    }
+
+    public override async Task Parameter_of_unconfigured_function_has_the_default_type_mapping()
+    {
+        await base.Parameter_of_unconfigured_function_has_the_default_type_mapping();
+
+        AssertSql(
+            """
+@color='1'
+
+SELECT [i].[Id]
+FROM [Item] AS [i]
+WHERE [i].[Id] = ABS(@color) + 1
+""");
+    }
+
+    public override async Task Returned_value_is_read_as_configured_for_the_function()
+    {
+        await base.Returned_value_is_read_as_configured_for_the_function();
+
+        AssertSql(
+            """
+SELECT LTRIM([i].[Color])
+FROM [Item] AS [i]
+ORDER BY [i].[Id]
+""");
+    }
+
+    public override async Task Returned_value_compared_with_parameter()
+    {
+        await base.Returned_value_compared_with_parameter();
+
+        AssertSql(
+            """
+@color='Green' (Nullable = false) (Size = 4000)
+
+SELECT [i].[Id]
+FROM [Item] AS [i]
+WHERE LTRIM([i].[Color]) = @color
+""");
+    }
+
+    public override async Task Returned_value_compared_with_column()
+    {
+        await base.Returned_value_compared_with_column();
+
+        AssertSql(
+            """
+SELECT [i].[Id]
+FROM [Item] AS [i]
+WHERE LTRIM([i].[Color]) = [i].[Color]
+ORDER BY [i].[Id]
+""");
+    }
+
+    public override async Task Value_of_type_that_can_only_be_mapped_with_the_converter_of_the_function()
+    {
+        await base.Value_of_type_that_can_only_be_mapped_with_the_converter_of_the_function();
+
+        AssertSql(
+            """
+@code='ab' (Nullable = false) (Size = 20)
+
+SELECT LTRIM([i].[Code])
+FROM [Item] AS [i]
+WHERE LTRIM([i].[Code]) = LTRIM(@code) OR (LTRIM([i].[Code]) IS NULL AND LTRIM(@code) IS NULL)
+""");
+    }
+
+    public override async Task Value_with_converted_default_type_mapping_and_store_type_of_the_function()
+    {
+        await base.Value_with_converted_default_type_mapping_and_store_type_of_the_function();
+
+        AssertSql(
+            """
+@label='x' (Nullable = false) (Size = 20)
+
+SELECT LTRIM([i].[Label])
+FROM [Item] AS [i]
+WHERE LTRIM([i].[Label]) = LTRIM(@label) OR (LTRIM([i].[Label]) IS NULL AND LTRIM(@label) IS NULL)
+""");
+    }
+
+    [Fact]
+    public virtual async Task Enum_is_converted_to_text_when_only_the_store_type_is_configured()
+    {
+        using var context = CreateContext();
+        var color = Color.Green;
+
+        Assert.Equal(
+            [Color.Green],
+            await context.Set<Item>()
+                .Where(e => SqlServerFunctions.TrimColorStoreType(e.Color) == SqlServerFunctions.TrimColorStoreType(color))
+                .Select(e => SqlServerFunctions.TrimColorStoreType(e.Color)).ToListAsync());
+
+        AssertSql(
+            """
+@color='Green' (Nullable = false) (Size = 20)
+
+SELECT LTRIM([i].[Color])
+FROM [Item] AS [i]
+WHERE LTRIM([i].[Color]) = LTRIM(@color) OR (LTRIM([i].[Color]) IS NULL AND LTRIM(@color) IS NULL)
+""");
+    }
+
+    [Fact]
+    public virtual async Task Parameter_has_the_store_type_of_the_function_parameter()
+    {
+        using var context = CreateContext();
+        var text = "green";
+
+        Assert.Equal(
+            [1],
+            await context.Set<Item>().Where(e => Functions.UpperColor(e.Color) == SqlServerFunctions.UpperVarchar(text))
+                .Select(e => e.Id).ToListAsync());
+
+        AssertSql(
+            """
+@text='green' (Size = 20) (DbType = AnsiString)
+
+SELECT [i].[Id]
+FROM [Item] AS [i]
+WHERE UPPER([i].[Color]) = UPPER(@text) OR (UPPER([i].[Color]) IS NULL AND UPPER(@text) IS NULL)
+""");
+    }
+
+    [Fact]
+    public virtual async Task Argument_of_table_valued_function_is_converted_as_configured_for_the_function_parameter()
+    {
+        using var context = (SqlServerContext)CreateContext();
+        var color = Color.Green;
+
+        Assert.Equal(
+            [1], await context.ItemsWithColor(color).Select(e => e.Id).ToListAsync());
+
+        AssertSql(
+            """
+@color='Green' (Nullable = false) (Size = 4000)
+
+SELECT [i].[Id]
+FROM [dbo].[ItemsWithColor](@color) AS [i]
+""");
+    }
+
     [Fact]
     public virtual async Task Column_as_argument_of_table_valued_function_is_passed_as_stored()
     {
@@ -199,6 +395,9 @@ ORDER BY [i].[Id]
     {
         public IQueryable<ItemId> ItemsWithColorStoreType(Color color)
             => FromExpression(() => ItemsWithColorStoreType(color));
+
+        public IQueryable<ItemId> ItemsWithColor(Color color)
+            => FromExpression(() => ItemsWithColor(color));
     }
 
     public class ItemId
@@ -208,6 +407,9 @@ ORDER BY [i].[Id]
 
     public static class SqlServerFunctions
     {
+        public static Color TrimColorStoreType(Color color)
+            => throw new NotSupportedException();
+
         public static string UpperColorStoreType(Color color)
             => throw new NotSupportedException();
 
@@ -236,6 +438,9 @@ ORDER BY [i].[Id]
 
             modelBuilder.Entity<ItemId>().HasNoKey().ToTable((string)null);
 
+            modelBuilder.HasDbFunction(typeof(SqlServerFunctions).GetMethod(nameof(SqlServerFunctions.TrimColorStoreType))!)
+                .HasName("LTRIM").IsBuiltIn().HasStoreType(TextStoreType)
+                .HasParameter("color").HasStoreType(TextStoreType);
             modelBuilder.HasDbFunction(typeof(SqlServerFunctions).GetMethod(nameof(SqlServerFunctions.UpperColorStoreType))!)
                 .HasName("UPPER").IsBuiltIn()
                 .HasParameter("color").HasStoreType(TextStoreType);
@@ -245,6 +450,8 @@ ORDER BY [i].[Id]
             modelBuilder.HasDbFunction(typeof(SqlServerContext).GetMethod(nameof(SqlServerContext.ItemsWithColorStoreType))!)
                 .HasName("ItemsWithColor")
                 .HasParameter("color").HasStoreType(TextStoreType);
+            modelBuilder.HasDbFunction(typeof(SqlServerContext).GetMethod(nameof(SqlServerContext.ItemsWithColor))!)
+                .HasParameter("color").HasConversion<string>();
         }
 
         protected override Type ContextType

@@ -299,7 +299,9 @@ public class RelationalRuntimeModelConvention : RuntimeModelConvention
             function.IsNullable,
             function.IsBuiltIn,
             function.TypeMapping,
-            function.Translation);
+            function.Translation,
+            function.GetProviderClrType(),
+            function.GetValueConverter());
 
     /// <summary>
     ///     Updates the function annotations that will be set on the read-only object.
@@ -322,7 +324,9 @@ public class RelationalRuntimeModelConvention : RuntimeModelConvention
             parameter.ClrType,
             parameter.PropagatesNullability,
             parameter.StoreType,
-            parameter.TypeMapping);
+            parameter.TypeMapping,
+            parameter.GetProviderClrType(),
+            parameter.GetValueConverter());
 
     /// <summary>
     ///     Updates the function parameter annotations that will be set on the read-only object.

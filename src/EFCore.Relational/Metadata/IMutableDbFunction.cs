@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 
 namespace Microsoft.EntityFrameworkCore.Metadata;
@@ -43,6 +44,26 @@ public interface IMutableDbFunction : IReadOnlyDbFunction, IMutableAnnotatable
     ///     Gets or sets the type mapping of the function in the database.
     /// </summary>
     new RelationalTypeMapping? TypeMapping { get; set; }
+
+    /// <summary>
+    ///     Sets the custom <see cref="ValueConverter" /> for the value returned by the function.
+    /// </summary>
+    /// <param name="converter">The converter, or <see langword="null" /> to remove any previously set converter.</param>
+    void SetValueConverter(ValueConverter? converter);
+
+    /// <summary>
+    ///     Sets the custom <see cref="ValueConverter" /> for the value returned by the function.
+    /// </summary>
+    /// <param name="converterType">
+    ///     A type that inherits from <see cref="ValueConverter" />, or <see langword="null" /> to remove any previously set converter.
+    /// </param>
+    void SetValueConverter([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] Type? converterType);
+
+    /// <summary>
+    ///     Sets the type that the value returned by the function is converted to before being sent to the database provider.
+    /// </summary>
+    /// <param name="providerClrType">The type to use, or <see langword="null" /> to remove any previously set type.</param>
+    void SetProviderClrType(Type? providerClrType);
 
     /// <summary>
     ///     Gets the model in which this function is defined.

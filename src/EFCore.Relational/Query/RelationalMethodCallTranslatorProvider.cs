@@ -63,6 +63,12 @@ public class RelationalMethodCallTranslatorProvider : IMethodCallTranslatorProvi
             {
                 var translation = dbFunction.Translation.Invoke(arguments);
 
+                if (translation.TypeMapping == null
+                    && (dbFunction.GetValueConverter() != null || dbFunction.GetProviderClrType() != null))
+                {
+                    translation = _sqlExpressionFactory.ApplyTypeMapping(translation, dbFunction.TypeMapping);
+                }
+
                 return translation.Type.IsNullableValueType()
                     ? throw new InvalidOperationException(
                         RelationalStrings.DbFunctionNullableValueReturnType(
