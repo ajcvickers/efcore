@@ -358,7 +358,7 @@ namespace Microsoft.EntityFrameworkCore.Diagnostics
                 function, parameter);
 
         /// <summary>
-        ///     The parameter '{parameter}' for the DbFunction '{function}' has an invalid type '{type}'. Ensure the parameter type can be mapped by the current provider.
+        ///     The parameter '{parameter}' for the DbFunction '{function}' has an invalid type '{type}'. Ensure the parameter type can be mapped by the current provider, or configure a conversion for it with 'HasConversion'.
         /// </summary>
         public static string DbFunctionInvalidParameterType(object? parameter, object? function, object? type)
             => string.Format(
@@ -374,7 +374,7 @@ namespace Microsoft.EntityFrameworkCore.Diagnostics
                 function, type, elementType);
 
         /// <summary>
-        ///     The DbFunction '{function}' has an invalid return type '{type}'. Ensure that the return type can be mapped by the current provider.
+        ///     The DbFunction '{function}' has an invalid return type '{type}'. Ensure that the return type can be mapped by the current provider, or configure a conversion for it with 'HasConversion'.
         /// </summary>
         public static string DbFunctionInvalidReturnType(object? function, object? type)
             => string.Format(
@@ -396,6 +396,22 @@ namespace Microsoft.EntityFrameworkCore.Diagnostics
             => string.Format(
                 GetString("DbFunctionNullableValueReturnType", nameof(function), nameof(type)),
                 function, type);
+
+        /// <summary>
+        ///     The value converter for model type '{converterType}' cannot be used for the parameter '{parameter}' of the DbFunction '{function}' because its type is '{type}'.
+        /// </summary>
+        public static string DbFunctionParameterConverterMismatch(object? converterType, object? parameter, object? function, object? type)
+            => string.Format(
+                GetString("DbFunctionParameterConverterMismatch", nameof(converterType), nameof(parameter), nameof(function), nameof(type)),
+                converterType, parameter, function, type);
+
+        /// <summary>
+        ///     The value converter for model type '{converterType}' cannot be used for the value returned by the DbFunction '{function}' because its type is '{type}'.
+        /// </summary>
+        public static string DbFunctionReturnConverterMismatch(object? converterType, object? function, object? type)
+            => string.Format(
+                GetString("DbFunctionReturnConverterMismatch", nameof(converterType), nameof(function), nameof(type)),
+                converterType, function, type);
 
         /// <summary>
         ///     The default value SQL has not been specified for the column '{table}.{column}'. Specify the SQL before using Entity Framework to create the database schema.

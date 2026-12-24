@@ -45,6 +45,18 @@ public interface IReadOnlyDbFunctionParameter : IReadOnlyAnnotatable
     RelationalTypeMapping? TypeMapping { get; }
 
     /// <summary>
+    ///     Gets the custom <see cref="ValueConverter" /> set for the function parameter.
+    /// </summary>
+    /// <returns>The converter, or <see langword="null" /> if none has been set.</returns>
+    ValueConverter? GetValueConverter();
+
+    /// <summary>
+    ///     Gets the type that the function parameter is converted to before being sent to the database provider.
+    /// </summary>
+    /// <returns>The provider type, or <see langword="null" /> if none has been set.</returns>
+    Type? GetProviderClrType();
+
+    /// <summary>
     ///     <para>
     ///         Creates a human-readable representation of the given metadata.
     ///     </para>

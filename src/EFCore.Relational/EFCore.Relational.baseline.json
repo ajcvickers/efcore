@@ -2078,6 +2078,15 @@
           "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionBuilder HasAnnotation(string annotation, object? value);"
         },
         {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionBuilder HasConversion<TConversion>();"
+        },
+        {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionBuilder HasConversion(System.Type? conversionType);"
+        },
+        {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionBuilder HasConversion(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter);"
+        },
+        {
           "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionBuilder HasName(string name);"
         },
         {
@@ -2128,6 +2137,15 @@
     {
       "Type": "class Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionParameterBuilder : Microsoft.EntityFrameworkCore.Infrastructure.IInfrastructure<Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionParameterBuilder>",
       "Methods": [
+        {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionParameterBuilder HasConversion<TConversion>();"
+        },
+        {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionParameterBuilder HasConversion(System.Type? conversionType);"
+        },
+        {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionParameterBuilder HasConversion(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter);"
+        },
         {
           "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.Builders.DbFunctionParameterBuilder HasStoreType(string? storeType);"
         },
@@ -3461,6 +3479,9 @@
           "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource? GetNameConfigurationSource();"
         },
         {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource? GetProviderClrTypeConfigurationSource();"
+        },
+        {
           "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource? GetSchemaConfigurationSource();"
         },
         {
@@ -3473,6 +3494,9 @@
           "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource? GetTypeMappingConfigurationSource();"
         },
         {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource? GetValueConverterConfigurationSource();"
+        },
+        {
           "Member": "bool SetIsBuiltIn(bool builtIn, bool fromDataAnnotation = false);"
         },
         {
@@ -3480,6 +3504,9 @@
         },
         {
           "Member": "string? SetName(string? name, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "System.Type? SetProviderClrType(System.Type? providerClrType, bool fromDataAnnotation = false);"
         },
         {
           "Member": "string? SetSchema(string? schema, bool fromDataAnnotation = false);"
@@ -3492,6 +3519,12 @@
         },
         {
           "Member": "Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? SetTypeMapping(Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? typeMapping, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? SetValueConverter(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "System.Type? SetValueConverter(System.Type? converterType, bool fromDataAnnotation = false);"
         }
       ],
       "Properties": [
@@ -3509,6 +3542,15 @@
     {
       "Type": "interface Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionBuilder : Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionAnnotatableBuilder",
       "Methods": [
+        {
+          "Member": "bool CanSetConversion(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "bool CanSetConversion(System.Type? providerClrType, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "bool CanSetConverter(System.Type? converterType, bool fromDataAnnotation = false);"
+        },
         {
           "Member": "bool CanSetIsBuiltIn(bool builtIn, bool fromDataAnnotation = false);"
         },
@@ -3532,6 +3574,15 @@
         },
         {
           "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionBuilder? HasAnnotation(string name, object? value, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionBuilder? HasConversion(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionBuilder? HasConversion(System.Type? providerClrType, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionBuilder? HasConverter(System.Type? converterType, bool fromDataAnnotation = false);"
         },
         {
           "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionBuilder? HasName(string? name, bool fromDataAnnotation = false);"
@@ -3577,16 +3628,31 @@
           "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource GetConfigurationSource();"
         },
         {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource? GetProviderClrTypeConfigurationSource();"
+        },
+        {
           "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource? GetStoreTypeConfigurationSource();"
         },
         {
           "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource? GetTypeMappingConfigurationSource();"
         },
         {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.ConfigurationSource? GetValueConverterConfigurationSource();"
+        },
+        {
+          "Member": "System.Type? SetProviderClrType(System.Type? providerClrType, bool fromDataAnnotation = false);"
+        },
+        {
           "Member": "string? SetStoreType(string? storeType, bool fromDataAnnotation = false);"
         },
         {
           "Member": "Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? SetTypeMapping(Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? typeMapping, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? SetValueConverter(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "System.Type? SetValueConverter(System.Type? converterType, bool fromDataAnnotation = false);"
         }
       ],
       "Properties": [
@@ -3602,6 +3668,15 @@
       "Type": "interface Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionParameterBuilder : Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionAnnotatableBuilder",
       "Methods": [
         {
+          "Member": "bool CanSetConversion(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "bool CanSetConversion(System.Type? providerClrType, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "bool CanSetConverter(System.Type? converterType, bool fromDataAnnotation = false);"
+        },
+        {
           "Member": "bool CanSetStoreType(string? storeType, bool fromDataAnnotation = false);"
         },
         {
@@ -3609,6 +3684,15 @@
         },
         {
           "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionParameterBuilder? HasAnnotation(string name, object? value, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionParameterBuilder? HasConversion(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionParameterBuilder? HasConversion(System.Type? providerClrType, bool fromDataAnnotation = false);"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionParameterBuilder? HasConverter(System.Type? converterType, bool fromDataAnnotation = false);"
         },
         {
           "Member": "Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionDbFunctionParameterBuilder? HasNoAnnotation(string name, bool fromDataAnnotation = false);"
@@ -4712,6 +4796,17 @@
     },
     {
       "Type": "interface Microsoft.EntityFrameworkCore.Metadata.IMutableDbFunction : Microsoft.EntityFrameworkCore.Metadata.IReadOnlyDbFunction, Microsoft.EntityFrameworkCore.Infrastructure.IReadOnlyAnnotatable, Microsoft.EntityFrameworkCore.Metadata.IMutableAnnotatable",
+      "Methods": [
+        {
+          "Member": "void SetProviderClrType(System.Type? providerClrType);"
+        },
+        {
+          "Member": "void SetValueConverter(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter);"
+        },
+        {
+          "Member": "void SetValueConverter(System.Type? converterType);"
+        }
+      ],
       "Properties": [
         {
           "Member": "bool IsBuiltIn { get; set; }"
@@ -4744,6 +4839,17 @@
     },
     {
       "Type": "interface Microsoft.EntityFrameworkCore.Metadata.IMutableDbFunctionParameter : Microsoft.EntityFrameworkCore.Metadata.IReadOnlyDbFunctionParameter, Microsoft.EntityFrameworkCore.Infrastructure.IReadOnlyAnnotatable, Microsoft.EntityFrameworkCore.Metadata.IMutableAnnotatable",
+      "Methods": [
+        {
+          "Member": "void SetProviderClrType(System.Type? providerClrType);"
+        },
+        {
+          "Member": "void SetValueConverter(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter);"
+        },
+        {
+          "Member": "void SetValueConverter(System.Type? converterType);"
+        }
+      ],
       "Properties": [
         {
           "Member": "Microsoft.EntityFrameworkCore.Metadata.IMutableDbFunction Function { get; }"
@@ -5205,6 +5311,12 @@
       "Type": "interface Microsoft.EntityFrameworkCore.Metadata.IReadOnlyDbFunction : Microsoft.EntityFrameworkCore.Infrastructure.IReadOnlyAnnotatable",
       "Methods": [
         {
+          "Member": "System.Type? GetProviderClrType();"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? GetValueConverter();"
+        },
+        {
           "Member": "string ToDebugString(Microsoft.EntityFrameworkCore.Infrastructure.MetadataDebugStringOptions options = Microsoft.EntityFrameworkCore.Infrastructure.MetadataDebugStringOptions.ShortDefault, int indent = 0);"
         }
       ],
@@ -5256,6 +5368,12 @@
     {
       "Type": "interface Microsoft.EntityFrameworkCore.Metadata.IReadOnlyDbFunctionParameter : Microsoft.EntityFrameworkCore.Infrastructure.IReadOnlyAnnotatable",
       "Methods": [
+        {
+          "Member": "System.Type? GetProviderClrType();"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? GetValueConverter();"
+        },
         {
           "Member": "string ToDebugString(Microsoft.EntityFrameworkCore.Infrastructure.MetadataDebugStringOptions options = Microsoft.EntityFrameworkCore.Infrastructure.MetadataDebugStringOptions.ShortDefault, int indent = 0);"
         }
@@ -6157,6 +6275,9 @@
         },
         {
           "Member": "Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? FindMapping(Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping typeMapping, Microsoft.EntityFrameworkCore.Metadata.IModel model);"
+        },
+        {
+          "Member": "Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? FindMapping(System.Type type, Microsoft.EntityFrameworkCore.Metadata.IModel model, string? storeTypeName, System.Type? providerClrType, Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter);"
         }
       ]
     },
@@ -15578,6 +15699,12 @@
           "Member": "static string DbFunctionNullableValueReturnType(object? function, object? type);"
         },
         {
+          "Member": "static string DbFunctionParameterConverterMismatch(object? converterType, object? parameter, object? function, object? type);"
+        },
+        {
+          "Member": "static string DbFunctionReturnConverterMismatch(object? converterType, object? function, object? type);"
+        },
+        {
           "Member": "static string DefaultValueSqlUnspecified(object? table, object? column);"
         },
         {
@@ -17274,6 +17401,9 @@
           "Member": "virtual Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? FindMapping(Microsoft.EntityFrameworkCore.Storage.CoreTypeMapping typeMapping, Microsoft.EntityFrameworkCore.Metadata.IModel model);"
         },
         {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? FindMapping(System.Type type, Microsoft.EntityFrameworkCore.Metadata.IModel model, string? storeTypeName, System.Type? providerClrType, Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? converter);"
+        },
+        {
           "Member": "virtual string? ParseStoreTypeName(string? storeTypeName, ref bool? unicode, ref int? size, ref int? precision, ref int? scale);"
         }
       ],
@@ -17562,10 +17692,16 @@
       "Type": "class Microsoft.EntityFrameworkCore.Metadata.RuntimeDbFunction : Microsoft.EntityFrameworkCore.Infrastructure.AnnotatableBase, Microsoft.EntityFrameworkCore.Metadata.Internal.IRuntimeDbFunction, Microsoft.EntityFrameworkCore.Metadata.IDbFunction, Microsoft.EntityFrameworkCore.Metadata.IReadOnlyDbFunction, Microsoft.EntityFrameworkCore.Infrastructure.IReadOnlyAnnotatable, Microsoft.EntityFrameworkCore.Infrastructure.IAnnotatable",
       "Methods": [
         {
-          "Member": "RuntimeDbFunction(string modelName, Microsoft.EntityFrameworkCore.Metadata.RuntimeModel model, System.Type returnType, string storeName, string? schema = null, string? storeType = null, System.Reflection.MethodInfo? methodInfo = null, bool scalar = false, bool aggregate = false, bool nullable = false, bool builtIn = false, Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? typeMapping = null, System.Func<System.Collections.Generic.IReadOnlyList<Microsoft.EntityFrameworkCore.Query.SqlExpressions.SqlExpression>, Microsoft.EntityFrameworkCore.Query.SqlExpressions.SqlExpression>? translation = null);"
+          "Member": "RuntimeDbFunction(string modelName, Microsoft.EntityFrameworkCore.Metadata.RuntimeModel model, System.Type returnType, string storeName, string? schema = null, string? storeType = null, System.Reflection.MethodInfo? methodInfo = null, bool scalar = false, bool aggregate = false, bool nullable = false, bool builtIn = false, Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? typeMapping = null, System.Func<System.Collections.Generic.IReadOnlyList<Microsoft.EntityFrameworkCore.Query.SqlExpressions.SqlExpression>, Microsoft.EntityFrameworkCore.Query.SqlExpressions.SqlExpression>? translation = null, System.Type? providerClrType = null, Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? valueConverter = null);"
         },
         {
-          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.RuntimeDbFunctionParameter AddParameter(string name, System.Type clrType, bool propagatesNullability, string storeType, Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? typeMapping = null);"
+          "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.RuntimeDbFunctionParameter AddParameter(string name, System.Type clrType, bool propagatesNullability, string storeType, Microsoft.EntityFrameworkCore.Storage.RelationalTypeMapping? typeMapping = null, System.Type? providerClrType = null, Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? valueConverter = null);"
+        },
+        {
+          "Member": "virtual System.Type? GetProviderClrType();"
+        },
+        {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? GetValueConverter();"
         }
       ],
       "Properties": [
@@ -17585,6 +17721,14 @@
     },
     {
       "Type": "class Microsoft.EntityFrameworkCore.Metadata.RuntimeDbFunctionParameter : Microsoft.EntityFrameworkCore.Infrastructure.AnnotatableBase, Microsoft.EntityFrameworkCore.Metadata.Internal.IRuntimeDbFunctionParameter, Microsoft.EntityFrameworkCore.Metadata.IDbFunctionParameter, Microsoft.EntityFrameworkCore.Metadata.IReadOnlyDbFunctionParameter, Microsoft.EntityFrameworkCore.Infrastructure.IReadOnlyAnnotatable, Microsoft.EntityFrameworkCore.Infrastructure.IAnnotatable",
+      "Methods": [
+        {
+          "Member": "virtual System.Type? GetProviderClrType();"
+        },
+        {
+          "Member": "virtual Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter? GetValueConverter();"
+        }
+      ],
       "Properties": [
         {
           "Member": "virtual Microsoft.EntityFrameworkCore.Metadata.RuntimeDbFunction Function { get; }"

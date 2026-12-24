@@ -1910,6 +1910,8 @@ public class RelationalCSharpRuntimeAnnotationCodeGenerator : CSharpRuntimeAnnot
                 .Append("builtIn: ").Append(code.Literal(function.IsBuiltIn));
         }
 
+        CreateConversion(function.GetProviderClrType(), (function as DbFunction)?.Conversion.ValueConverterType, parameters);
+
         mainBuilder.AppendLine(");").DecrementIndent()
             .AppendLine();
 
@@ -1919,7 +1921,10 @@ public class RelationalCSharpRuntimeAnnotationCodeGenerator : CSharpRuntimeAnnot
             Create(parameter, parameters);
         }
 
-        if (function.TypeMapping != null && parameters.ForNativeAot)
+        if (function.TypeMapping != null
+            && (parameters.ForNativeAot
+                || (function is DbFunction designFunction
+                    && MustCreateTypeMapping(designFunction.GetTypeMappingConfigurationSource(), designFunction.Conversion))))
         {
             mainBuilder.Append(functionVariable).Append(".TypeMapping = ");
             Create(function.TypeMapping, parameters with { TargetName = functionVariable });
@@ -1945,6 +1950,33 @@ public class RelationalCSharpRuntimeAnnotationCodeGenerator : CSharpRuntimeAnnot
     public virtual void Generate(IDbFunction function, CSharpRuntimeAnnotationCodeGeneratorParameters parameters)
         => GenerateSimpleAnnotations(parameters);
 
+    private void CreateConversion(
+        Type? providerClrType,
+        Type? valueConverterType,
+        CSharpRuntimeAnnotationCodeGeneratorParameters parameters)
+    {
+        var code = Dependencies.CSharpHelper;
+        if (providerClrType != null)
+        {
+            AddNamespace(providerClrType, parameters.Namespaces);
+            parameters.MainBuilder.AppendLine(",")
+                .Append("providerClrType: ").Append(code.Literal(providerClrType));
+        }
+
+        if (valueConverterType != null)
+        {
+            AddNamespace(valueConverterType, parameters.Namespaces);
+            parameters.MainBuilder.AppendLine(",")
+                .Append("valueConverter: new ").Append(code.Reference(valueConverterType)).Append("()");
+        }
+    }
+
+    // A mapping that was set explicitly, or that has a converter whose type is not known, cannot be found again at runtime.
+    private static bool MustCreateTypeMapping(ConfigurationSource? typeMappingConfigurationSource, DbFunctionConversion conversion)
+        => typeMappingConfigurationSource != null
+            || (conversion.ValueConverter != null
+                && conversion.ValueConverterType == null);
+
     private void Create(IDbFunctionParameter parameter, CSharpRuntimeAnnotationCodeGeneratorParameters parameters)
     {
         AddNamespace(parameter.ClrType, parameters.Namespaces);
@@ -1958,9 +1990,15 @@ public class RelationalCSharpRuntimeAnnotationCodeGenerator : CSharpRuntimeAnnot
             .Append(code.Literal(parameter.Name)).AppendLine(",")
             .Append(code.Literal(parameter.ClrType)).AppendLine(",")
             .Append(code.Literal(parameter.PropagatesNullability)).AppendLine(",")
-            .Append(code.Literal(parameter.StoreType)).AppendLine(");").DecrementIndent();
+            .Append(code.Literal(parameter.StoreType));
 
-        if (parameters.ForNativeAot)
+        CreateConversion(parameter.GetProviderClrType(), (parameter as DbFunctionParameter)?.Conversion.ValueConverterType, parameters);
+
+        mainBuilder.AppendLine(");").DecrementIndent();
+
+        if (parameters.ForNativeAot
+            || (parameter is DbFunctionParameter designParameter
+                && MustCreateTypeMapping(designParameter.GetTypeMappingConfigurationSource(), designParameter.Conversion)))
         {
             mainBuilder.Append(parameterVariable).Append(".TypeMapping = ");
             Create(parameter.TypeMapping!, parameters with { TargetName = parameterVariable });

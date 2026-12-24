@@ -1580,6 +1580,7 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                 var typeMapping = function.TypeMapping;
                 Assert.IsType<StringTypeMapping>(typeMapping);
                 Assert.Equal("varchar", typeMapping.StoreType);
+                Assert.Equal(DbType.AnsiString, typeMapping.DbType);
             });
 
     public class FunctionTypeMappingContext(DbContextOptions<FunctionTypeMappingContext> options) : DbContext(options)
@@ -1607,6 +1608,7 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                 var typeMapping = parameter.TypeMapping;
                 Assert.IsType<StringTypeMapping>(typeMapping);
                 Assert.Equal("varchar", typeMapping.StoreType);
+                Assert.Equal(DbType.AnsiString, typeMapping.DbType);
             });
 
     public class FunctionParameterTypeMappingContext(DbContextOptions<FunctionParameterTypeMappingContext> options) : DbContext(options)
@@ -1622,6 +1624,89 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                 .HasParameter("param").Metadata.TypeMapping = new StringTypeMapping("varchar", DbType.AnsiString);
         }
     }
+
+    [Fact]
+    public virtual Task Function_conversions()
+        => Test<FunctionConversionsContext>(
+            assertModel: model =>
+            {
+                var functions = model.GetDbFunctions().ToDictionary(f => f.MethodInfo!.Name);
+
+                var function = functions[nameof(FunctionConversionsContext.WithProviderType)];
+                Assert.Equal(typeof(string), function.GetProviderClrType());
+                Assert.Equal(typeof(string), function.Parameters.Single().GetProviderClrType());
+                AssertConversion(function.TypeMapping, FunctionEnum.Second, "Second");
+                AssertConversion(function.Parameters.Single().TypeMapping, FunctionEnum.Second, "Second");
+
+                function = functions[nameof(FunctionConversionsContext.WithConverterType)];
+                Assert.IsType<FunctionEnumConverter>(function.GetValueConverter());
+                Assert.IsType<FunctionEnumConverter>(function.Parameters.Single().GetValueConverter());
+                AssertConversion(function.TypeMapping, FunctionEnum.Second, "s");
+                AssertConversion(function.Parameters.Single().TypeMapping, FunctionEnum.Second, "s");
+
+                function = functions[nameof(FunctionConversionsContext.WithConverter)];
+                AssertConversion(function.TypeMapping, FunctionEnum.Second, 20);
+                AssertConversion(function.Parameters.Single().TypeMapping, FunctionEnum.Second, 20);
+
+                function = functions[nameof(FunctionConversionsContext.WithTypeMapping)];
+                Assert.Equal(DbType.AnsiString, function.TypeMapping!.DbType);
+                Assert.Equal(DbType.AnsiString, function.Parameters.Single().TypeMapping!.DbType);
+
+                static void AssertConversion(RelationalTypeMapping? typeMapping, FunctionEnum value, object expected)
+                {
+                    Assert.Equal(typeof(FunctionEnum), typeMapping!.ClrType);
+                    Assert.Equal(expected, typeMapping.Converter!.ConvertToProvider(value, null));
+                    Assert.Equal(value, typeMapping.Converter!.ConvertFromProvider(expected, null));
+                }
+            },
+            options: new CompiledModelCodeGenerationOptions { UseNullableReferenceTypes = true });
+
+    public class FunctionConversionsContext(DbContextOptions<FunctionConversionsContext> options) : DbContext(options)
+    {
+        public static FunctionEnum WithProviderType(FunctionEnum param)
+            => throw new NotImplementedException();
+
+        public static FunctionEnum WithConverterType(FunctionEnum param)
+            => throw new NotImplementedException();
+
+        public static FunctionEnum WithConverter(FunctionEnum param)
+            => throw new NotImplementedException();
+
+        public static string WithTypeMapping(string param)
+            => throw new NotImplementedException();
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.HasDbFunction(typeof(FunctionConversionsContext).GetMethod(nameof(WithProviderType))!)
+                .HasConversion<string>()
+                .HasParameter("param").HasConversion<string>();
+
+            modelBuilder.HasDbFunction(typeof(FunctionConversionsContext).GetMethod(nameof(WithConverterType))!)
+                .HasConversion<FunctionEnumConverter>()
+                .HasParameter("param").HasConversion<FunctionEnumConverter>();
+
+            var converter = new ValueConverter<FunctionEnum, int>(v => (int)v * 10, v => (FunctionEnum)(v / 10));
+            modelBuilder.HasDbFunction(typeof(FunctionConversionsContext).GetMethod(nameof(WithConverter))!)
+                .HasConversion(converter)
+                .HasParameter("param").HasConversion(converter);
+
+            var function = modelBuilder.HasDbFunction(typeof(FunctionConversionsContext).GetMethod(nameof(WithTypeMapping))!);
+            function.Metadata.TypeMapping = new StringTypeMapping("varchar", DbType.AnsiString);
+            function.HasParameter("param").Metadata.TypeMapping = new StringTypeMapping("varchar", DbType.AnsiString);
+        }
+    }
+
+    public enum FunctionEnum
+    {
+        First = 1,
+        Second = 2
+    }
+
+    public class FunctionEnumConverter() : ValueConverter<FunctionEnum, string>(
+        v => v == FunctionEnum.First ? "f" : "s",
+        v => v == "f" ? FunctionEnum.First : FunctionEnum.Second);
 
     [Fact]
     public virtual Task Throws_for_custom_function_translation()

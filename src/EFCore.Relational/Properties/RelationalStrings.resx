@@ -248,19 +248,25 @@
     <value>The DbFunction '{function}' does not have a parameter named '{parameter}'.</value>
   </data>
   <data name="DbFunctionInvalidParameterType" xml:space="preserve">
-    <value>The parameter '{parameter}' for the DbFunction '{function}' has an invalid type '{type}'. Ensure the parameter type can be mapped by the current provider.</value>
+    <value>The parameter '{parameter}' for the DbFunction '{function}' has an invalid type '{type}'. Ensure the parameter type can be mapped by the current provider, or configure a conversion for it with 'HasConversion'.</value>
   </data>
   <data name="DbFunctionInvalidReturnEntityType" xml:space="preserve">
     <value>The DbFunction '{function}' returns '{type}', but '{elementType}' is not a mapped entity type. Ensure that '{elementType}' is included in the model.</value>
   </data>
   <data name="DbFunctionInvalidReturnType" xml:space="preserve">
-    <value>The DbFunction '{function}' has an invalid return type '{type}'. Ensure that the return type can be mapped by the current provider.</value>
+    <value>The DbFunction '{function}' has an invalid return type '{type}'. Ensure that the return type can be mapped by the current provider, or configure a conversion for it with 'HasConversion'.</value>
   </data>
   <data name="DbFunctionNonScalarCustomTranslation" xml:space="preserve">
     <value>Custom translation cannot be set on the DbFunction '{function}' since it is not a scalar function.</value>
   </data>
   <data name="DbFunctionNullableValueReturnType" xml:space="preserve">
     <value>The DbFunction '{function}' returns a SqlExpression of type '{type}', which is a nullable value type. DbFunctions must return expressions with non-nullable value types, even when they may return 'null'.</value>
+  </data>
+  <data name="DbFunctionParameterConverterMismatch" xml:space="preserve">
+    <value>The value converter for model type '{converterType}' cannot be used for the parameter '{parameter}' of the DbFunction '{function}' because its type is '{type}'.</value>
+  </data>
+  <data name="DbFunctionReturnConverterMismatch" xml:space="preserve">
+    <value>The value converter for model type '{converterType}' cannot be used for the value returned by the DbFunction '{function}' because its type is '{type}'.</value>
   </data>
   <data name="DefaultValueSqlUnspecified" xml:space="preserve">
     <value>The default value SQL has not been specified for the column '{table}.{column}'. Specify the SQL before using Entity Framework to create the database schema.</value>

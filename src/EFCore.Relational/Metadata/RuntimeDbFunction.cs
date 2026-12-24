@@ -27,6 +27,8 @@ public class RuntimeDbFunction : AnnotatableBase, IRuntimeDbFunction
     private readonly string? _schema;
     private readonly string? _storeType;
     private readonly Func<IReadOnlyList<SqlExpression>, SqlExpression>? _translation;
+    private readonly Type? _providerClrType;
+    private readonly ValueConverter? _valueConverter;
     private RelationalTypeMapping? _typeMapping;
     private IStoreFunction? _storeFunction;
 
@@ -46,6 +48,8 @@ public class RuntimeDbFunction : AnnotatableBase, IRuntimeDbFunction
     /// <param name="builtIn">Whether the function is built-in.</param>
     /// <param name="typeMapping">The type mapping for the return value.</param>
     /// <param name="translation">The function translation.</param>
+    /// <param name="providerClrType">The type that the returned value is converted to, or <see langword="null" /> if it was not configured.</param>
+    /// <param name="valueConverter">The converter set for the returned value, or <see langword="null" /> if it was not configured.</param>
     public RuntimeDbFunction(
         string modelName,
         RuntimeModel model,
@@ -59,7 +63,9 @@ public class RuntimeDbFunction : AnnotatableBase, IRuntimeDbFunction
         bool nullable = false,
         bool builtIn = false,
         RelationalTypeMapping? typeMapping = null,
-        Func<IReadOnlyList<SqlExpression>, SqlExpression>? translation = null)
+        Func<IReadOnlyList<SqlExpression>, SqlExpression>? translation = null,
+        Type? providerClrType = null,
+        ValueConverter? valueConverter = null)
     {
         ModelName = modelName;
         Model = model;
@@ -74,6 +80,8 @@ public class RuntimeDbFunction : AnnotatableBase, IRuntimeDbFunction
         _methodInfo = methodInfo;
         _typeMapping = typeMapping;
         _translation = translation;
+        _providerClrType = providerClrType;
+        _valueConverter = valueConverter;
     }
 
     /// <summary>
@@ -101,15 +109,27 @@ public class RuntimeDbFunction : AnnotatableBase, IRuntimeDbFunction
                         throw new InvalidOperationException(CoreStrings.NativeAotNoCompiledModel);
                     }
 
-                    var relationalTypeMappingSource =
-                        (IRelationalTypeMappingSource)((IModel)dbFunction.Model).GetModelDependencies().TypeMappingSource;
-                    return !string.IsNullOrEmpty(dbFunction._storeType)
-                        ? relationalTypeMappingSource.FindMapping(dbFunction._returnType, dbFunction._storeType)!
-                        : relationalTypeMappingSource.FindMapping(dbFunction._returnType, dbFunction.Model)!;
+                    return DbFunctionConversion.FindTypeMapping(
+                        dbFunction.Model, dbFunction._returnType, dbFunction._storeType, dbFunction._providerClrType,
+                        dbFunction._valueConverter)!;
                 })
             : _typeMapping;
         set => _typeMapping = value;
     }
+
+    /// <summary>
+    ///     Gets the custom <see cref="ValueConverter" /> set for the value returned by the function.
+    /// </summary>
+    /// <returns>The converter, or <see langword="null" /> if none has been set.</returns>
+    public virtual ValueConverter? GetValueConverter()
+        => _valueConverter;
+
+    /// <summary>
+    ///     Gets the type that the value returned by the function is converted to before being sent to the database provider.
+    /// </summary>
+    /// <returns>The provider type, or <see langword="null" /> if none has been set.</returns>
+    public virtual Type? GetProviderClrType()
+        => _providerClrType;
 
     /// <summary>
     ///     Adds a parameter to the function.
@@ -119,13 +139,17 @@ public class RuntimeDbFunction : AnnotatableBase, IRuntimeDbFunction
     /// <param name="propagatesNullability">A value which indicates whether the parameter propagates nullability.</param>
     /// <param name="storeType">The store type of this parameter.</param>
     /// <param name="typeMapping">The <see cref="RelationalTypeMapping" /> for this parameter.</param>
+    /// <param name="providerClrType">The type that this parameter is converted to, or <see langword="null" /> if it was not configured.</param>
+    /// <param name="valueConverter">The converter set for this parameter, or <see langword="null" /> if it was not configured.</param>
     /// <returns>The new parameter.</returns>
     public virtual RuntimeDbFunctionParameter AddParameter(
         string name,
         Type clrType,
         bool propagatesNullability,
         string storeType,
-        RelationalTypeMapping? typeMapping = null)
+        RelationalTypeMapping? typeMapping = null,
+        Type? providerClrType = null,
+        ValueConverter? valueConverter = null)
     {
         var runtimeFunctionParameter = new RuntimeDbFunctionParameter(
             this,
@@ -133,7 +157,9 @@ public class RuntimeDbFunction : AnnotatableBase, IRuntimeDbFunction
             clrType,
             propagatesNullability,
             storeType,
-            typeMapping);
+            typeMapping,
+            providerClrType,
+            valueConverter);
 
         _parameters.Add(runtimeFunctionParameter);
         return runtimeFunctionParameter;

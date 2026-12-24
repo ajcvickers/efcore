@@ -587,6 +587,50 @@ public abstract class RelationalTypeMappingSource : TypeMappingSourceBase, IRela
             : FindMapping(typeMapping.ClrType, model);
 
     /// <inheritdoc />
+    public virtual RelationalTypeMapping? FindMapping(
+        Type type,
+        IModel model,
+        string? storeTypeName,
+        Type? providerClrType,
+        ValueConverter? converter)
+    {
+        if (providerClrType == null
+            && converter == null)
+        {
+            return storeTypeName == null
+                ? FindMapping(type, model)
+                : FindMapping(type, model, elementMapping: null, storeTypeName);
+        }
+
+        var mappingHints = converter?.MappingHints;
+        bool? unicode = null;
+        int? size = null;
+        int? precision = null;
+        int? scale = null;
+        var storeTypeNameBase = ParseStoreTypeName(storeTypeName, ref unicode, ref size, ref precision, ref scale);
+
+        var mappingInfo = new RelationalTypeMappingInfo(
+            (converter?.ProviderClrType ?? type).UnwrapNullableType(),
+            elementTypeMapping: null,
+            storeTypeName,
+            storeTypeNameBase,
+            unicode: unicode ?? mappingHints?.IsUnicode,
+            size: size ?? mappingHints?.Size,
+            fixedLength: (mappingHints as RelationalConverterMappingHints)?.IsFixedLength,
+            precision: precision ?? mappingHints?.Precision,
+            scale: scale ?? mappingHints?.Scale,
+            dbType: (mappingHints as RelationalConverterMappingHints)?.DbType);
+
+        return FindMappingWithConversion(
+            mappingInfo with
+            {
+                ElementTypeMapping = (RelationalTypeMapping?)FindElementMapping(mappingInfo.CoreTypeMappingInfo, model)
+            },
+            providerClrType?.UnwrapNullableType(),
+            converter);
+    }
+
+    /// <inheritdoc />
     RelationalTypeMapping? IRelationalTypeMappingSource.FindMapping(IProperty property)
         => FindMapping(property);
 

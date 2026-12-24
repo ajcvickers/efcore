@@ -797,6 +797,117 @@ public class DbFunctionTest
     }
 
     [Fact]
+    public void DbParameters_HasConversion()
+    {
+        var modelBuilder = GetModelBuilder();
+        var parameterBuilder = modelBuilder.HasDbFunction(MethodBmi).HasParameter("d");
+        var parameter = parameterBuilder.Metadata;
+
+        parameterBuilder.HasConversion<string>();
+
+        Assert.Equal(typeof(string), parameter.GetProviderClrType());
+        Assert.Null(parameter.GetValueConverter());
+
+        parameterBuilder.HasConversion<IntToStringConverter>();
+
+        Assert.Null(parameter.GetProviderClrType());
+        Assert.IsType<IntToStringConverter>(parameter.GetValueConverter());
+
+        var converter = new IntToStringConverter();
+        parameterBuilder.HasConversion(converter);
+
+        Assert.Null(parameter.GetProviderClrType());
+        Assert.Same(converter, parameter.GetValueConverter());
+
+        modelBuilder.FinalizeModel();
+
+        Assert.Same(converter, parameter.TypeMapping!.Converter);
+        Assert.Equal("just_string(max)", parameter.StoreType);
+    }
+
+    [Fact]
+    public void HasConversion_of_the_returned_value()
+    {
+        var modelBuilder = GetModelBuilder();
+        var functionBuilder = modelBuilder.HasDbFunction(MethodAmi);
+        var function = functionBuilder.Metadata;
+
+        functionBuilder.HasConversion<string>();
+
+        Assert.Equal(typeof(string), function.GetProviderClrType());
+        Assert.Null(function.GetValueConverter());
+
+        functionBuilder.HasConversion<IntToStringConverter>();
+
+        Assert.Null(function.GetProviderClrType());
+        Assert.IsType<IntToStringConverter>(function.GetValueConverter());
+
+        var converter = new IntToStringConverter();
+        functionBuilder.HasConversion(converter);
+
+        Assert.Null(function.GetProviderClrType());
+        Assert.Same(converter, function.GetValueConverter());
+
+        modelBuilder.FinalizeModel();
+
+        Assert.Same(converter, function.TypeMapping!.Converter);
+        Assert.Equal("just_string(max)", function.StoreType);
+    }
+
+    [Fact]
+    public void HasConversion_can_be_removed()
+    {
+        var modelBuilder = GetModelBuilder();
+        var functionBuilder = modelBuilder.HasDbFunction(MethodAmi).HasConversion<IntToStringConverter>();
+        var parameterBuilder = modelBuilder.HasDbFunction(MethodBmi).HasParameter("d").HasConversion<IntToStringConverter>();
+
+        functionBuilder.HasConversion((ValueConverter?)null);
+        parameterBuilder.HasConversion((Type?)null);
+
+        modelBuilder.FinalizeModel();
+
+        Assert.Null(functionBuilder.Metadata.TypeMapping!.Converter);
+        Assert.Null(parameterBuilder.Metadata.TypeMapping!.Converter);
+    }
+
+    [Fact]
+    public void HasConversion_from_convention_does_not_override_explicit()
+    {
+        var modelBuilder = GetModelBuilder();
+        var functionBuilder = modelBuilder.HasDbFunction(MethodAmi).HasConversion<IntToStringConverter>();
+        var parameterBuilder = modelBuilder.HasDbFunction(MethodBmi).HasParameter("d").HasConversion<string>();
+
+        Assert.False(functionBuilder.GetInfrastructure().CanSetConversion(typeof(long)));
+        Assert.Null(functionBuilder.GetInfrastructure().HasConversion(typeof(long)));
+        Assert.Null(functionBuilder.GetInfrastructure().HasConversion((ValueConverter?)null));
+
+        Assert.False(parameterBuilder.GetInfrastructure().CanSetConverter(typeof(IntToStringConverter)));
+        Assert.Null(parameterBuilder.GetInfrastructure().HasConverter(typeof(IntToStringConverter)));
+        Assert.Null(parameterBuilder.GetInfrastructure().HasConversion(new IntToStringConverter()));
+
+        Assert.IsType<IntToStringConverter>(functionBuilder.Metadata.GetValueConverter());
+        Assert.Equal(typeof(string), parameterBuilder.Metadata.GetProviderClrType());
+    }
+
+    [Fact]
+    public void HasConversion_throws_for_converter_of_another_type()
+    {
+        var modelBuilder = GetModelBuilder();
+        var functionBuilder = modelBuilder.HasDbFunction(MethodAmi);
+        var parameterBuilder = modelBuilder.HasDbFunction(MethodBmi).HasParameter("c");
+
+        Assert.Equal(
+            RelationalStrings.DbFunctionReturnConverterMismatch("bool", functionBuilder.Metadata.ModelName, "int"),
+            Assert.Throws<InvalidOperationException>(() => functionBuilder.HasConversion(new BoolToStringConverter("N", "Y"))).Message);
+
+        Assert.Equal(
+            RelationalStrings.DbFunctionParameterConverterMismatch("int", "c", parameterBuilder.Metadata.Function.ModelName, "string"),
+            Assert.Throws<InvalidOperationException>(() => parameterBuilder.HasConversion<IntToStringConverter>()).Message);
+    }
+
+    private class IntToStringConverter() : ValueConverter<int, string>(v => v.ToString(), v => int.Parse(v));
+
+    [Fact]
     public void DbFunction_Queryable_custom_translation()
     {
         var modelBuilder = GetModelBuilder();

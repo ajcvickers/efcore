@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace Microsoft.EntityFrameworkCore.Metadata;
 
 /// <summary>
@@ -53,4 +55,45 @@ public interface IConventionDbFunctionParameter : IReadOnlyDbFunctionParameter, 
     /// </summary>
     /// <returns>The configuration source for <see cref="IReadOnlyDbFunctionParameter.TypeMapping" />.</returns>
     ConfigurationSource? GetTypeMappingConfigurationSource();
+
+    /// <summary>
+    ///     Sets the custom <see cref="ValueConverter" /> for the function parameter.
+    /// </summary>
+    /// <param name="converter">The converter, or <see langword="null" /> to remove any previously set converter.</param>
+    /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
+    /// <returns>The configured value.</returns>
+    ValueConverter? SetValueConverter(ValueConverter? converter, bool fromDataAnnotation = false);
+
+    /// <summary>
+    ///     Sets the custom <see cref="ValueConverter" /> for the function parameter.
+    /// </summary>
+    /// <param name="converterType">
+    ///     A type that inherits from <see cref="ValueConverter" />, or <see langword="null" /> to remove any previously set converter.
+    /// </param>
+    /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
+    /// <returns>The configured value.</returns>
+    Type? SetValueConverter(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
+        Type? converterType,
+        bool fromDataAnnotation = false);
+
+    /// <summary>
+    ///     Gets the configuration source for <see cref="IReadOnlyDbFunctionParameter.GetValueConverter" />.
+    /// </summary>
+    /// <returns>The configuration source for <see cref="IReadOnlyDbFunctionParameter.GetValueConverter" />.</returns>
+    ConfigurationSource? GetValueConverterConfigurationSource();
+
+    /// <summary>
+    ///     Sets the type that the function parameter is converted to before being sent to the database provider.
+    /// </summary>
+    /// <param name="providerClrType">The type to use, or <see langword="null" /> to remove any previously set type.</param>
+    /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
+    /// <returns>The configured value.</returns>
+    Type? SetProviderClrType(Type? providerClrType, bool fromDataAnnotation = false);
+
+    /// <summary>
+    ///     Gets the configuration source for <see cref="IReadOnlyDbFunctionParameter.GetProviderClrType" />.
+    /// </summary>
+    /// <returns>The configuration source for <see cref="IReadOnlyDbFunctionParameter.GetProviderClrType" />.</returns>
+    ConfigurationSource? GetProviderClrTypeConfigurationSource();
 }

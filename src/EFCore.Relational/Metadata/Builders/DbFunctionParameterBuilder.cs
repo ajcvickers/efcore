@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 
 namespace Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -51,6 +52,62 @@ public class DbFunctionParameterBuilder : IInfrastructure<IConventionDbFunctionP
     public virtual DbFunctionParameterBuilder HasStoreType(string? storeType)
     {
         Builder.HasStoreType(storeType, ConfigurationSource.Explicit);
+
+        return this;
+    }
+
+    /// <summary>
+    ///     Configures the function parameter to be converted to and from the database as if a property was configured with the same conversion.
+    /// </summary>
+    /// <remarks>
+    ///     See <see href="https://aka.ms/efcore-docs-database-functions">Database functions</see> and
+    ///     <see href="https://aka.ms/efcore-docs-value-converters">EF Core value converters</see> for more information and examples.
+    /// </remarks>
+    /// <typeparam name="TConversion">The type to convert to and from or a type that inherits from <see cref="ValueConverter" />.</typeparam>
+    /// <returns>The same builder instance so that further configuration calls can be chained.</returns>
+    public virtual DbFunctionParameterBuilder HasConversion<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TConversion>()
+        => HasConversion(typeof(TConversion));
+
+    /// <summary>
+    ///     Configures the function parameter to be converted to and from the database as if a property was configured with the same conversion.
+    /// </summary>
+    /// <remarks>
+    ///     See <see href="https://aka.ms/efcore-docs-database-functions">Database functions</see> and
+    ///     <see href="https://aka.ms/efcore-docs-value-converters">EF Core value converters</see> for more information and examples.
+    /// </remarks>
+    /// <param name="conversionType">
+    ///     The type to convert to and from or a type that inherits from <see cref="ValueConverter" />, or <see langword="null" /> to
+    ///     remove any previously configured conversion.
+    /// </param>
+    /// <returns>The same builder instance so that further configuration calls can be chained.</returns>
+    public virtual DbFunctionParameterBuilder HasConversion(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
+        Type? conversionType)
+    {
+        if (typeof(ValueConverter).IsAssignableFrom(conversionType))
+        {
+            Builder.HasConverter(conversionType, ConfigurationSource.Explicit);
+        }
+        else
+        {
+            Builder.HasConversion(conversionType, ConfigurationSource.Explicit);
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    ///     Configures the function parameter to be converted to and from the database using the given <see cref="ValueConverter" />.
+    /// </summary>
+    /// <remarks>
+    ///     See <see href="https://aka.ms/efcore-docs-database-functions">Database functions</see> and
+    ///     <see href="https://aka.ms/efcore-docs-value-converters">EF Core value converters</see> for more information and examples.
+    /// </remarks>
+    /// <param name="converter">The converter to use, or <see langword="null" /> to remove any previously configured conversion.</param>
+    /// <returns>The same builder instance so that further configuration calls can be chained.</returns>
+    public virtual DbFunctionParameterBuilder HasConversion(ValueConverter? converter)
+    {
+        Builder.HasConversion(converter, ConfigurationSource.Explicit);
 
         return this;
     }

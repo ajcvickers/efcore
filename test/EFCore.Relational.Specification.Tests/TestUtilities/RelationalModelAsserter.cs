@@ -95,6 +95,8 @@ public class RelationalModelAsserter : ModelAsserter
             () => Assert.Equal(expected.MethodInfo, actual.MethodInfo),
             () => Assert.Equal(expected.Translation, actual.Translation),
             () => Assert.Equal(expected.TypeMapping?.StoreType, actual.TypeMapping?.StoreType),
+            () => Assert.Equal(expected.TypeMapping?.Converter?.GetType(), actual.TypeMapping?.Converter?.GetType()),
+            () => Assert.Equal(expected.GetProviderClrType(), actual.GetProviderClrType()),
             () => Assert.Equal(
                 expected.Parameters.Select(x => x),
                 actual.Parameters,
@@ -141,6 +143,8 @@ public class RelationalModelAsserter : ModelAsserter
             () => Assert.Equal(expected.StoreType, actual.StoreType),
             () => Assert.Equal(expected.PropagatesNullability, actual.PropagatesNullability),
             () => Assert.Equal(expected.TypeMapping?.StoreType, actual.TypeMapping?.StoreType),
+            () => Assert.Equal(expected.TypeMapping?.Converter?.GetType(), actual.TypeMapping?.Converter?.GetType()),
+            () => Assert.Equal(expected.GetProviderClrType(), actual.GetProviderClrType()),
             () =>
             {
                 if (isFinalized)

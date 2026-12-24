@@ -20,6 +20,8 @@ public class RuntimeDbFunctionParameter : AnnotatableBase, IRuntimeDbFunctionPar
     private readonly bool _propagatesNullability;
     private readonly string _storeType;
     private IStoreFunctionParameter? _storeFunctionParameter;
+    private readonly Type? _providerClrType;
+    private readonly ValueConverter? _valueConverter;
     private RelationalTypeMapping? _typeMapping;
 
     /// <summary>
@@ -35,7 +37,9 @@ public class RuntimeDbFunctionParameter : AnnotatableBase, IRuntimeDbFunctionPar
         Type clrType,
         bool propagatesNullability,
         string storeType,
-        RelationalTypeMapping? typeMapping)
+        RelationalTypeMapping? typeMapping,
+        Type? providerClrType = null,
+        ValueConverter? valueConverter = null)
     {
         _name = name;
         Function = function;
@@ -43,6 +47,8 @@ public class RuntimeDbFunctionParameter : AnnotatableBase, IRuntimeDbFunctionPar
         _propagatesNullability = propagatesNullability;
         _storeType = storeType;
         _typeMapping = typeMapping;
+        _providerClrType = providerClrType;
+        _valueConverter = valueConverter;
     }
 
     /// <summary>
@@ -73,13 +79,27 @@ public class RuntimeDbFunctionParameter : AnnotatableBase, IRuntimeDbFunctionPar
                     throw new InvalidOperationException(CoreStrings.NativeAotNoCompiledModel);
                 }
 
-                var relationalTypeMappingSource =
-                    (IRelationalTypeMappingSource)((IModel)parameter.Function.Model).GetModelDependencies().TypeMappingSource;
-                return relationalTypeMappingSource.FindMapping(parameter._storeType)!;
+                return DbFunctionConversion.FindParameterTypeMapping(
+                    parameter.Function.Model, parameter._clrType, parameter._storeType, parameter._providerClrType,
+                    parameter._valueConverter)!;
             });
 
         set => _typeMapping = value;
     }
+
+    /// <summary>
+    ///     Gets the custom <see cref="ValueConverter" /> set for the function parameter.
+    /// </summary>
+    /// <returns>The converter, or <see langword="null" /> if none has been set.</returns>
+    public virtual ValueConverter? GetValueConverter()
+        => _valueConverter;
+
+    /// <summary>
+    ///     Gets the type that the function parameter is converted to before being sent to the database provider.
+    /// </summary>
+    /// <returns>The provider type, or <see langword="null" /> if none has been set.</returns>
+    public virtual Type? GetProviderClrType()
+        => _providerClrType;
 
     /// <summary>
     ///     Returns a string that represents the current object.

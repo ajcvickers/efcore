@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 /// <summary>
@@ -92,4 +94,68 @@ public interface IConventionDbFunctionParameterBuilder : IConventionAnnotatableB
     /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
     /// <returns><see langword="true" /> if the type mapping can be set for this property.</returns>
     bool CanSetTypeMapping(RelationalTypeMapping? typeMapping, bool fromDataAnnotation = false);
+
+    /// <summary>
+    ///     Configures the function parameter to be converted to and from the database using the given <see cref="ValueConverter" />.
+    /// </summary>
+    /// <param name="converter">The converter to use.</param>
+    /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
+    /// <returns>
+    ///     The same builder instance if the configuration was applied, <see langword="null" /> otherwise.
+    /// </returns>
+    IConventionDbFunctionParameterBuilder? HasConversion(ValueConverter? converter, bool fromDataAnnotation = false);
+
+    /// <summary>
+    ///     Returns a value indicating whether the given <see cref="ValueConverter" /> can be set for the function parameter.
+    /// </summary>
+    /// <param name="converter">The converter to use.</param>
+    /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
+    /// <returns><see langword="true" /> if the converter can be set.</returns>
+    bool CanSetConversion(ValueConverter? converter, bool fromDataAnnotation = false);
+
+    /// <summary>
+    ///     Configures the function parameter to be converted to the given type before being sent to the database provider.
+    /// </summary>
+    /// <param name="providerClrType">The type to convert to and from.</param>
+    /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
+    /// <returns>
+    ///     The same builder instance if the configuration was applied, <see langword="null" /> otherwise.
+    /// </returns>
+    IConventionDbFunctionParameterBuilder? HasConversion(Type? providerClrType, bool fromDataAnnotation = false);
+
+    /// <summary>
+    ///     Returns a value indicating whether the given type to convert the function parameter to and from can be set.
+    /// </summary>
+    /// <param name="providerClrType">The type to convert to and from.</param>
+    /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
+    /// <returns><see langword="true" /> if the given type can be set.</returns>
+    bool CanSetConversion(Type? providerClrType, bool fromDataAnnotation = false);
+
+    /// <summary>
+    ///     Configures the function parameter to be converted to and from the database using a <see cref="ValueConverter" /> of the given type.
+    /// </summary>
+    /// <param name="converterType">
+    ///     A type that inherits from <see cref="ValueConverter" />, or <see langword="null" /> to remove any previously set converter.
+    /// </param>
+    /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
+    /// <returns>
+    ///     The same builder instance if the configuration was applied, <see langword="null" /> otherwise.
+    /// </returns>
+    IConventionDbFunctionParameterBuilder? HasConverter(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
+        Type? converterType,
+        bool fromDataAnnotation = false);
+
+    /// <summary>
+    ///     Returns a value indicating whether a <see cref="ValueConverter" /> of the given type can be set for the function parameter.
+    /// </summary>
+    /// <param name="converterType">
+    ///     A type that inherits from <see cref="ValueConverter" />, or <see langword="null" /> to remove any previously set converter.
+    /// </param>
+    /// <param name="fromDataAnnotation">Indicates whether the configuration was specified using a data annotation.</param>
+    /// <returns><see langword="true" /> if the converter can be set.</returns>
+    bool CanSetConverter(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)]
+        Type? converterType,
+        bool fromDataAnnotation = false);
 }

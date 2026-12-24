@@ -57,10 +57,17 @@ public class RelationalMethodCallTranslatorProvider : IMethodCallTranslatorProvi
         var dbFunction = model.FindDbFunction(method);
         if (dbFunction != null)
         {
+            arguments = _sqlExpressionFactory.ApplyParameterTypeMappings(arguments, dbFunction);
+
             if (dbFunction.Translation != null)
             {
-                var translation = dbFunction.Translation.Invoke(
-                    arguments.Select(e => _sqlExpressionFactory.ApplyDefaultTypeMapping(e)).ToList());
+                var translation = dbFunction.Translation.Invoke(arguments);
+
+                if (translation.TypeMapping == null
+                    && (dbFunction.GetValueConverter() != null || dbFunction.GetProviderClrType() != null))
+                {
+                    translation = _sqlExpressionFactory.ApplyTypeMapping(translation, dbFunction.TypeMapping);
+                }
 
                 return translation.Type.IsNullableValueType()
                     ? throw new InvalidOperationException(
