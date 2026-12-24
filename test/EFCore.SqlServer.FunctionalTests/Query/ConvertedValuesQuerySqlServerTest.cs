@@ -3511,12 +3511,22 @@ WHERE EXISTS (
 
     public override async Task ExecuteUpdate_sets_unconverted_enum_to_enum_as_string()
     {
-        // The text is not converted to the number that the column holds.
-        var exception = await Assert.ThrowsAsync<SqlException>(() => base.ExecuteUpdate_sets_unconverted_enum_to_enum_as_string());
+        await base.ExecuteUpdate_sets_unconverted_enum_to_enum_as_string();
 
-        Assert.Equal("Conversion failed when converting the nvarchar value 'Zulu' to data type int.", exception.Message);
-
-        AssertSql();
+        AssertSql(
+            """
+SET NOCOUNT OFF;
+UPDATE [c]
+SET [c].[UnconvertedEnum] = CASE [c].[EnumAsString]
+    WHEN N'Zulu' THEN 0
+    WHEN N'Alpha' THEN 1
+    WHEN N'Mike' THEN 2
+    WHEN N'Bravo' THEN 10
+    ELSE TRY_CONVERT(int, [c].[EnumAsString])
+END
+FROM [ConvertedValuesEntity] AS [c]
+WHERE [c].[Id] = 1
+""");
     }
 
     public override async Task ExecuteUpdate_sets_enum_as_string_to_unconverted_enum()
@@ -3535,12 +3545,16 @@ WHERE [c].[Id] = 1
 
     public override async Task ExecuteUpdate_sets_DateTime_as_ticks_to_unconverted_DateTime()
     {
-        // The date and time is not converted to the ticks that the column holds.
-        var exception = await Assert.ThrowsAsync<SqlException>(() => base.ExecuteUpdate_sets_DateTime_as_ticks_to_unconverted_DateTime());
+        await base.ExecuteUpdate_sets_DateTime_as_ticks_to_unconverted_DateTime();
 
-        Assert.Equal("Operand type clash: datetime2 is incompatible with bigint", exception.Message);
-
-        AssertSql();
+        AssertSql(
+            """
+SET NOCOUNT OFF;
+UPDATE [c]
+SET [c].[DateTimeAsTicks] = DATEDIFF_BIG(microsecond, CAST('0001-01-01' AS datetime2), [c].[UnconvertedDateTime]) * CAST(10 AS bigint) + (DATEPART(nanosecond, [c].[UnconvertedDateTime]) % 1000) / 100
+FROM [ConvertedValuesEntity] AS [c]
+WHERE [c].[Id] = 1
+""");
     }
 
     public override async Task Where_decimal_as_string_with_more_decimals_than_its_scale_equal_to_parameter()

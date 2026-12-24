@@ -1137,6 +1137,7 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
         }
 
         var subquery = (SelectExpression)source.QueryExpression;
+        translation = _sqlTranslator.ConvertToCondition(translation);
 
         // Negate the predicate, unless it's already negated, in which case remove that.
         subquery.ApplyPredicate(
@@ -3366,7 +3367,7 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor : Que
             return null;
         }
 
-        ((SelectExpression)source.QueryExpression).ApplyPredicate(translation);
+        ((SelectExpression)source.QueryExpression).ApplyPredicate(_sqlTranslator.ConvertToCondition(translation));
 
         return source;
     }

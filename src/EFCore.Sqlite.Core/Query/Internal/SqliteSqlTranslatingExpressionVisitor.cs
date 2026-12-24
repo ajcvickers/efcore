@@ -168,17 +168,119 @@ public class SqliteSqlTranslatingExpressionVisitor(
         RelationalTypeMapping convertedTypeMapping)
         // SQLite holds a decimal as text itself, so there is nothing to cast. The collation is what compares the text by value:
         // the converter keeps the scale, where the unconverted mapping writes one spelling for each value.
-        // A DateTimeOffset is text to SQLite whether or not it is converted, and no form of it sorts by the instant. An integer
-        // holds no ulong above the largest long. Other types have not been checked.
-        => format == ProviderValueFormat.InvariantText
-            && (modelClrType.IsEnum ? modelClrType.GetEnumUnderlyingType() : modelClrType) is var valueType
-            && (valueType.IsNumeric() && valueType != typeof(ulong))
-            && FindUnconvertedTypeMapping(modelClrType, convertedTypeMapping) is { } unconvertedTypeMapping
-                ? modelClrType == typeof(decimal)
+        // A DateTimeOffset is text to SQLite whether or not it is converted, and no form of it sorts by the instant.
+    {
+        if (FindUnconvertedTypeMapping(modelClrType, convertedTypeMapping) is { } unconvertedTypeMapping)
+        {
+            // An integer holds no ulong above the largest long. Other types have not been checked.
+            if (format == ProviderValueFormat.InvariantText
+                && (modelClrType.IsEnum ? modelClrType.GetEnumUnderlyingType() : modelClrType) is var valueType
+                && valueType.IsNumeric()
+                && valueType != typeof(ulong))
+            {
+                return modelClrType == typeof(decimal)
                     ? new CollateExpression(
                         new ClrTypeChangeExpression(providerValue, modelClrType, unconvertedTypeMapping), "EF_DECIMAL")
-                    : _sqlExpressionFactory.Convert(providerValue, modelClrType, unconvertedTypeMapping)
-                : base.TranslateFromProviderValue(providerValue, format, modelClrType, convertedTypeMapping);
+                    : _sqlExpressionFactory.Convert(providerValue, modelClrType, unconvertedTypeMapping);
+            }
+
+            // The text that the converter writes for a DateTime or a TimeOnly is the text that SQLite holds for one with no
+            // converter.
+            if (format == ProviderValueFormat.InvariantText
+                && (modelClrType == typeof(DateTime) || modelClrType == typeof(TimeOnly)))
+            {
+                return new ClrTypeChangeExpression(providerValue, modelClrType, unconvertedTypeMapping);
+            }
+
+            if (format == ProviderValueFormat.Ticks)
+            {
+                if (modelClrType == typeof(DateTime))
+                {
+                    return TranslateDateTimeFromTicks(providerValue, unconvertedTypeMapping);
+                }
+
+                if (modelClrType == typeof(TimeOnly))
+                {
+                    return TranslateTimeOnlyFromTicks(providerValue, unconvertedTypeMapping);
+                }
+            }
+        }
+
+        return base.TranslateFromProviderValue(providerValue, format, modelClrType, convertedTypeMapping);
+    }
+
+    // The text that a TimeOnly with no value converter is stored as, 'HH:mm:ss' with all seven digits of a fraction that is not zero:
+    // strftime('%H:%M:%S', t / 10000000, 'unixepoch') || CASE WHEN t % 10000000 = 0 THEN '' ELSE '.' || printf('%07d', t % 10000000) END
+    private SqlExpression TranslateTimeOnlyFromTicks(SqlExpression ticks, RelationalTypeMapping unconvertedTypeMapping)
+    {
+        var typeMappingSource = Dependencies.TypeMappingSource;
+        var longTypeMapping = typeMappingSource.FindMapping(typeof(long))!;
+        var stringTypeMapping = typeMappingSource.FindMapping(typeof(string))!;
+        var ticksPerSecond = _sqlExpressionFactory.Constant(10000000L, longTypeMapping);
+        var fractionTicks = _sqlExpressionFactory.Modulo(ticks, ticksPerSecond, longTypeMapping);
+
+        var seconds = _sqlExpressionFactory.Function(
+            "strftime",
+            [
+                _sqlExpressionFactory.Constant("%H:%M:%S", stringTypeMapping),
+                _sqlExpressionFactory.Divide(ticks, ticksPerSecond, longTypeMapping),
+                _sqlExpressionFactory.Constant("unixepoch", stringTypeMapping)
+            ],
+            nullable: true, argumentsPropagateNullability: [false, true, false], typeof(string), stringTypeMapping);
+        var fraction = _sqlExpressionFactory.Case(
+            [
+                new CaseWhenClause(
+                    _sqlExpressionFactory.Equal(fractionTicks, _sqlExpressionFactory.Constant(0L, longTypeMapping)),
+                    _sqlExpressionFactory.Constant("", stringTypeMapping))
+            ],
+            _sqlExpressionFactory.Add(
+                _sqlExpressionFactory.Constant(".", stringTypeMapping),
+                _sqlExpressionFactory.Function(
+                    "printf", [_sqlExpressionFactory.Constant("%07d", stringTypeMapping), fractionTicks],
+                    nullable: true, argumentsPropagateNullability: [false, true], typeof(string), stringTypeMapping),
+                stringTypeMapping));
+
+        return new ClrTypeChangeExpression(
+            _sqlExpressionFactory.Add(seconds, fraction, stringTypeMapping), typeof(TimeOnly), unconvertedTypeMapping);
+    }
+
+    // The text that a DateTime with no value converter is stored as, 'yyyy-MM-dd HH:mm:ss' with the fraction that is not zero:
+    // rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%S', t / 10000000 - 62135596800, 'unixepoch') || '.' || printf('%07d', t % 10000000), '0'), '.')
+    private SqlExpression TranslateDateTimeFromTicks(SqlExpression ticks, RelationalTypeMapping unconvertedTypeMapping)
+    {
+        var typeMappingSource = Dependencies.TypeMappingSource;
+        var longTypeMapping = typeMappingSource.FindMapping(typeof(long))!;
+        var stringTypeMapping = typeMappingSource.FindMapping(typeof(string))!;
+        var ticksPerSecond = _sqlExpressionFactory.Constant(10000000L, longTypeMapping);
+
+        var seconds = _sqlExpressionFactory.Function(
+            "strftime",
+            [
+                _sqlExpressionFactory.Constant("%Y-%m-%d %H:%M:%S", stringTypeMapping),
+                _sqlExpressionFactory.Subtract(
+                    _sqlExpressionFactory.Divide(ticks, ticksPerSecond, longTypeMapping),
+                    _sqlExpressionFactory.Constant(62135596800L, longTypeMapping), longTypeMapping),
+                _sqlExpressionFactory.Constant("unixepoch", stringTypeMapping)
+            ],
+            nullable: true, argumentsPropagateNullability: [false, true, false], typeof(string), stringTypeMapping);
+        var fraction = _sqlExpressionFactory.Function(
+            "printf",
+            [
+                _sqlExpressionFactory.Constant("%07d", stringTypeMapping),
+                _sqlExpressionFactory.Modulo(ticks, ticksPerSecond, longTypeMapping)
+            ],
+            nullable: true, argumentsPropagateNullability: [false, true], typeof(string), stringTypeMapping);
+        var text = _sqlExpressionFactory.Add(
+            _sqlExpressionFactory.Add(seconds, _sqlExpressionFactory.Constant(".", stringTypeMapping), stringTypeMapping),
+            fraction, stringTypeMapping);
+
+        return new ClrTypeChangeExpression(Rtrim(Rtrim(text, "0"), "."), typeof(DateTime), unconvertedTypeMapping);
+
+        SqlExpression Rtrim(SqlExpression value, string characters)
+            => _sqlExpressionFactory.Function(
+                "rtrim", [value, _sqlExpressionFactory.Constant(characters, stringTypeMapping)],
+                nullable: true, argumentsPropagateNullability: [true, false], typeof(string), stringTypeMapping);
+    }
 
     /// <summary>
     ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
@@ -401,6 +503,11 @@ public class SqliteSqlTranslatingExpressionVisitor(
             {
                 return QueryCompilationContext.NotTranslatedExpression;
             }
+
+#pragma warning disable EF1001 // Internal EF Core API usage.
+            translatedInstance = ConvertToComputable(translatedInstance);
+            translatedPattern = ConvertToComputable(translatedPattern);
+#pragma warning restore EF1001 // Internal EF Core API usage.
 
             // A char pattern's type mapping (e.g. that of a char column) can't be applied to the string instance, so use the instance's
             // default string type mapping instead.

@@ -172,14 +172,16 @@ public partial class RelationalSqlTranslatingExpressionVisitor
 
             (left, right) = AlignProviderValues(left, right, ordering);
         }
-        else if (IsArithmetic(operatorType)
-                 && IsNumber(left)
-                 && IsNumber(right)
-                 && (IsNumberStoredAsAnotherType(left) || IsNumberStoredAsAnotherType(right)))
+        else if (operatorType is ExpressionType.AndAlso or ExpressionType.OrElse)
         {
-            // The database would join text, or fail, where it is to compute with numbers.
-            var operands = ConvertFromProviderValues([left, right]);
-            (left, right) = (operands[0], operands[1]);
+            left = ConvertToCondition(left);
+            right = ConvertToCondition(right);
+        }
+        else if (IsArithmetic(operatorType, left.Type)
+                 && !IsArithmeticOnTicks(operatorType, left, right))
+        {
+            left = ConvertToComputable(left);
+            right = ConvertToComputable(right);
         }
 
         return _sqlExpressionFactory.MakeBinary(operatorType, left, right, typeMapping: null);
@@ -193,16 +195,6 @@ public partial class RelationalSqlTranslatingExpressionVisitor
                 ExpressionType.GreaterThanOrEqual => ExpressionType.LessThanOrEqual,
                 _ => throw new UnreachableException()
             };
-
-        static bool IsArithmetic(ExpressionType operatorType)
-            => operatorType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide
-                or ExpressionType.Modulo or ExpressionType.And or ExpressionType.Or or ExpressionType.ExclusiveOr;
-
-        static bool IsNumber(SqlExpression expression)
-            => expression.Type.UnwrapNullableType().UnwrapEnumType().IsNumeric();
-
-        bool IsNumberStoredAsAnotherType(SqlExpression expression)
-            => HasDeclaredConversion(expression) && !ProviderFormClrType(expression).IsNumeric();
     }
 
     // An ordering comparison of a value whose provider values are a known map with a constant or a parameter becomes a test for
@@ -417,8 +409,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
             return (left, right);
         }
 
-        // The provider values would each do for the comparison, but are stored differently. Where one side is an unconverted value, such as another column or the current time, convert it to the provider value of
-        // the other, which is then compared as it is.
+        // The provider values would each do for the comparison, but are stored differently. Where one side is an unconverted value,
+        // such as another column or the current time, convert it to the provider value of the other, which is then compared as it is.
         if (TryConvertToProviderValue(right, left) is { } providerRight)
         {
             return (left, providerRight);

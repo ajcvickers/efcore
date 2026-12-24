@@ -47,6 +47,266 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         return false;
     }
 
+    // Makes a value that a member, a method, a cast, arithmetic or a sum is to compute with the model value: where it is value-
+    // converted to another kind of value, the result is the value as the database would hold it with no value converter. A
+    // number that is stored as another type of number is computed with as it is. Where the provider cannot convert the
+    // provider value it is returned as it is, which is what was computed with before converters said anything about their
+    // provider values. The result can be wrong, hence the warning where the converter does say something. Where what
+    // computes with the value is a member or a method, which the provider may yet decline to translate, the logging waits
+    // until it has been translated.
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    [EntityFrameworkInternal]
+    public virtual SqlExpression ConvertToComputable(SqlExpression expression)
+        => ConvertToComputable(expression, operands: null);
+
+    private SqlExpression ConvertToComputable(
+        SqlExpression expression, List<(SqlExpression Expression, bool Converted)>? operands)
+    {
+        if (!HasDeclaredConversion(expression)
+            || IsStoredAsItsNumber(expression))
+        {
+            return expression;
+        }
+
+        var unconverted = TranslateFromProviderValue(expression);
+        if (operands is null)
+        {
+            LogOperand(expression, converted: unconverted is not null);
+        }
+        else
+        {
+            operands.Add((expression, Converted: unconverted is not null));
+        }
+
+        return unconverted ?? expression;
+    }
+
+    private void LogOperands(List<(SqlExpression Expression, bool Converted)> operands)
+    {
+        foreach (var (expression, converted) in operands)
+        {
+            LogOperand(expression, converted);
+        }
+    }
+
+    private void LogOperand(SqlExpression expression, bool converted)
+    {
+        if (converted)
+        {
+            LogProviderValueConverted(expression);
+        }
+        else
+        {
+            LogProviderValueUsed(expression);
+        }
+    }
+
+    // Time spans that are all stored as ticks are added and subtracted as the numbers that they are stored as. The result is a time
+    // span stored the same way.
+    private bool IsArithmeticOnTicks(ExpressionType operatorType, SqlExpression left, SqlExpression right)
+    {
+        return operatorType is ExpressionType.Add or ExpressionType.Subtract
+            && (IsStoredAsTicks(left) && (IsStoredAsTicks(right) || IsParameterOrConstant(right))
+                || IsStoredAsTicks(right) && IsParameterOrConstant(left));
+
+        static bool IsStoredAsTicks(SqlExpression expression)
+            => expression.Type.UnwrapNullableType() == typeof(TimeSpan)
+                && expression.TypeMapping?.ProviderValueSemantics?.Format == ProviderValueFormat.Ticks;
+
+        static bool IsParameterOrConstant(SqlExpression expression)
+            => expression.Type.UnwrapNullableType() == typeof(TimeSpan)
+                && expression is SqlParameterExpression { TypeMapping: null } or SqlConstantExpression { TypeMapping: null };
+    }
+
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    [EntityFrameworkInternal]
+    public virtual SqlExpression ConvertToCondition(SqlExpression expression)
+    {
+        // Makes a value-converted bool that is a condition by itself, with nothing to compare it with, something that the database
+        // can test. Where equal model values can have different provider values that is the model value, if the provider can convert
+        // the provider value.
+        if (expression is not (ColumnExpression or JsonScalarExpression or SqlFunctionExpression or CaseExpression
+                or ScalarSubqueryExpression)
+            || expression.Type.UnwrapNullableType() != typeof(bool))
+        {
+            return expression;
+        }
+
+        var condition = ProviderValueCompares(expression, ordering: false) ? expression : ConvertFromProviderValue(expression);
+
+        // Any other is compared with the provider value of true. A column is given that comparison later.
+        return ReferenceEquals(condition, expression)
+            && expression is SqlFunctionExpression or CaseExpression or ScalarSubqueryExpression
+            && expression.TypeMapping is { Converter: { } converter } typeMapping
+            && !IsDefaultConversion(converter)
+                ? _sqlExpressionFactory.Equal(expression, _sqlExpressionFactory.Constant(true, typeMapping))
+                : condition;
+    }
+
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    [EntityFrameworkInternal]
+    public virtual SqlExpression ConvertToStorable(SqlExpression value, ColumnExpression column)
+    {
+        // Makes a value that is to be stored in a column what the column stores for it: a value that is stored in another form is
+        // first made the value as the database would hold it with no value converter, and that is made the provider value of the
+        // column's converter, if it has one. Where the provider cannot convert it, it is stored as it is, with the warning.
+        var mappedValue = value.Type.UnwrapNullableType() == column.Type.UnwrapNullableType()
+            ? MapComputedValueAsUnconverted(value, column)
+            : value;
+        var unconvertedValue = mappedValue;
+
+        if (HasDeclaredConversion(mappedValue)
+            && !AreStoredAlike([mappedValue, column]))
+        {
+            // Nothing is known about what a converter that declares nothing stores.
+            var storesUnknownForm = column.TypeMapping?.Converter is { } columnConverter
+                && !IsDefaultConversion(columnConverter)
+                && !HasDeclaredConversion(column);
+
+            if (storesUnknownForm
+                || TranslateFromProviderValue(mappedValue) is not { } translated)
+            {
+                LogProviderValueUsed(mappedValue);
+                return value;
+            }
+
+            unconvertedValue = translated;
+        }
+
+        if (IsUnconvertedValueOf(unconvertedValue, column))
+        {
+            if (TryConvertToProviderValue(unconvertedValue, column) is not { } providerValue)
+            {
+                LogProviderValueUsed(column);
+                return value;
+            }
+
+            unconvertedValue = providerValue;
+        }
+
+        if (ReferenceEquals(unconvertedValue, mappedValue))
+        {
+            return value;
+        }
+
+        if (HasDeclaredConversion(mappedValue))
+        {
+            LogProviderValueConverted(mappedValue);
+        }
+
+        return unconvertedValue;
+    }
+
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    [EntityFrameworkInternal]
+    protected virtual bool IsMethodOverStoredValues(MethodInfo method)
+        // Whether the method asks something about its operands as the database holds them, such as how many bytes they take. The
+        // operands of such a method are not converted.
+        => false;
+
+    // The operands of a method that the method computes with. An operand that the method is declared to take as any type, as
+    // EF.Functions.Collate does, is passed through to the database as it is. So are those of a function that the model maps,
+    // which is declared in terms of what the database holds.
+    private void ConvertToComputable(
+        MethodInfo method, ref SqlExpression? instance, List<SqlExpression> arguments,
+        List<(SqlExpression Expression, bool Converted)> operands)
+    {
+        // Equals is a comparison, which is made with the provider values where they compare as the model values do.
+        if (_model.FindDbFunction(method) is not null
+            || method.Name == nameof(Equals)
+            || IsMethodOverStoredValues(method)
+            || IsBetweenStoredValues(method, instance, arguments))
+        {
+            return;
+        }
+
+        // The text of an enum is translated from either form by the translator, and the text of anything else that is stored
+        // as text is that text.
+        if (instance is not null
+            && !(method.Name == nameof(ToString)
+                && (instance.Type.UnwrapNullableType().IsEnum
+                    || instance.TypeMapping?.Converter?.ProviderClrType.UnwrapNullableType() == typeof(string))))
+        {
+            instance = ConvertToComputable(instance, operands);
+        }
+
+        var parameters = (method.IsGenericMethod ? method.GetGenericMethodDefinition() : method).GetParameters();
+
+        // Arguments that are not translated as scalars, such as the source of an aggregate, are not in the list.
+        if (parameters.Length != arguments.Count)
+        {
+            return;
+        }
+
+        for (var i = 0; i < arguments.Count; i++)
+        {
+            var parameterType = parameters[i].ParameterType;
+            if (!parameterType.IsGenericParameter
+                && parameterType != typeof(object))
+            {
+                arguments[i] = ConvertToComputable(arguments[i], operands);
+            }
+        }
+    }
+
+    // TimeOnly.IsBetween does nothing but compare, so it is given the provider values where all of them are stored alike and sort
+    // like the times, as the operands of a comparison are.
+    private bool IsBetweenStoredValues(MethodInfo method, SqlExpression? instance, List<SqlExpression> arguments)
+    {
+        if (method.DeclaringType != typeof(TimeOnly)
+            || method.Name != nameof(TimeOnly.IsBetween)
+            || instance is null)
+        {
+            return false;
+        }
+
+        // A parameter or a constant has no type mapping yet. It is given that of the others.
+        SqlExpression? first = null;
+        foreach (var operand in arguments.Prepend(instance))
+        {
+            if (operand.TypeMapping is null)
+            {
+                continue;
+            }
+
+            first ??= operand;
+            if (!ProviderValueCompares(operand, ordering: true)
+                || !HasSameProviderForm(first, operand))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsArithmetic(ExpressionType operatorType, Type type)
+        => operatorType is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide
+                or ExpressionType.Modulo
+            || operatorType is ExpressionType.And or ExpressionType.Or or ExpressionType.ExclusiveOr or ExpressionType.LeftShift
+                or ExpressionType.RightShift
+            && type.UnwrapNullableType() != typeof(bool);
+
     // The remainder is what converts the value that the conversion makes to what is stored, if the conversion is only the first
     // of the converters that a composed converter is made of.
     private static bool TryMatchConversion(ValueConverter converter, Expression node, Expression operand, out ValueConverter? remainder)

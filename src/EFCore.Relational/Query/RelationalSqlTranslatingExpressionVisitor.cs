@@ -621,7 +621,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
 
         var results = AlignValues([sqlIfTrue!, sqlIfFalse!]);
 
-        return _sqlExpressionFactory.Case([new CaseWhenClause(sqlTest!, results[0])], results[1]);
+        return _sqlExpressionFactory.Case([new CaseWhenClause(ConvertToCondition(sqlTest!), results[0])], results[1]);
     }
 
     /// <inheritdoc />
@@ -821,11 +821,24 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             return providerValue;
         }
 
-        return (TranslationFailed(node.Expression, inner, out var sqlInnerExpression)
-                ? QueryCompilationContext.NotTranslatedExpression
-                : Dependencies.MemberTranslatorProvider.Translate(
-                    sqlInnerExpression, member, node.Type, _queryCompilationContext.Logger))
-            ?? QueryCompilationContext.NotTranslatedExpression;
+        if (TranslationFailed(node.Expression, inner, out var sqlInnerExpression))
+        {
+            return QueryCompilationContext.NotTranslatedExpression;
+        }
+
+        var operands = new List<(SqlExpression Expression, bool Converted)>();
+        var translation = Dependencies.MemberTranslatorProvider.Translate(
+            sqlInnerExpression is null ? null : ConvertToComputable(sqlInnerExpression, operands), member, node.Type,
+            _queryCompilationContext.Logger);
+
+        if (translation is null)
+        {
+            return QueryCompilationContext.NotTranslatedExpression;
+        }
+
+        LogOperands(operands);
+
+        return translation;
     }
 
     /// <inheritdoc />
@@ -1129,6 +1142,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             }
         }
 
+        var operands = new List<(SqlExpression Expression, bool Converted)>();
         SqlExpression? providerValueOfEnumText = null;
 
         // CompareTo and Compare are translated into comparisons of their two operands.
@@ -1183,6 +1197,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
 
                 providerValueOfEnumText = providerValue;
             }
+
+            ConvertToComputable(method, ref sqlObject, scalarArguments, operands);
         }
 
         RefusedGroupingAggregate? refusedGroupingAggregate = null;
@@ -1193,6 +1209,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
 
         if (translation != null)
         {
+            LogOperands(operands);
+
             return translation;
         }
 
@@ -1383,11 +1401,12 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         switch (node.NodeType)
         {
             case ExpressionType.Not:
-                return _sqlExpressionFactory.Not(sqlOperand!);
+                return _sqlExpressionFactory.Not(
+                    node.Type.UnwrapNullableType() == typeof(bool) ? ConvertToCondition(sqlOperand!) : sqlOperand!);
 
             case ExpressionType.Negate:
             case ExpressionType.NegateChecked:
-                return _sqlExpressionFactory.Negate(sqlOperand!);
+                return _sqlExpressionFactory.Negate(ConvertToComputable(sqlOperand!));
 
             case ExpressionType.Convert:
             case ExpressionType.ConvertChecked:
@@ -1405,7 +1424,9 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 if (node.Type == typeof(object)
                     || Dependencies.TypeMappingSource.FindMapping(node.Type, Dependencies.Model) != null)
                 {
-                    sqlOperand = _sqlExpressionFactory.ApplyDefaultTypeMapping(sqlOperand);
+                    // A cast to object is how a query asks for the provider value as it is.
+                    sqlOperand = _sqlExpressionFactory.ApplyDefaultTypeMapping(
+                        node.Type == typeof(object) ? sqlOperand : ConvertToComputable(sqlOperand!));
 
                     return _sqlExpressionFactory.Convert(sqlOperand!, node.Type);
                 }
@@ -1787,6 +1808,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 return false;
             }
 
+            predicate = ConvertToCondition(predicate);
+
             if (isAll)
             {
                 // All(p) is "no row fails p". A row fails where p is false or NULL, so the marker is NULL exactly where p
@@ -1976,6 +1999,10 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
                 && (method.DeclaringType == typeof(Queryable) || method.DeclaringType == typeof(Enumerable)))
             {
                 selector = ConvertToOrderable(sqlSelector);
+            }
+            else if (method.Name is nameof(Queryable.Sum) or nameof(Queryable.Average))
+            {
+                selector = ConvertToComputable(sqlSelector);
             }
             else if (enumerableExpression.IsDistinct)
             {
@@ -2397,7 +2424,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
 
     private EnumerableExpression? ProcessPredicate(EnumerableExpression enumerableExpression, LambdaExpression lambdaExpression)
         => TranslateAggregateArgument(RemapLambda(enumerableExpression, lambdaExpression)) is SqlExpression predicate
-            ? enumerableExpression.ApplyPredicate(predicate)
+            ? enumerableExpression.ApplyPredicate(ConvertToCondition(predicate))
             : null;
 
     private static Expression TryRemoveImplicitConvert(Expression expression)
