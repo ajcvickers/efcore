@@ -4379,7 +4379,12 @@ public partial class ManyTypesEntityType
                 storeTypeName: "nvarchar(max)",
                 unicode: true,
                 dbType: System.Data.DbType.String),
-            converter: new CompositeValueConverter<List<CompiledModelTestBase.Enum32>, IEnumerable<int>, string>(new CompositeValueConverter<List<CompiledModelTestBase.Enum32>, List<int>, IEnumerable<int>>(new ValueConverter<List<CompiledModelTestBase.Enum32>, List<int>>(List<int> (List<CompiledModelTestBase.Enum32> v, DbContext context) => v.Select(int (CompiledModelTestBase.Enum32 e) => ((int)e)).ToList(), List<CompiledModelTestBase.Enum32> (List<int> v, DbContext context) => v.Select(CompiledModelTestBase.Enum32 (int e) => ((CompiledModelTestBase.Enum32)e)).ToList()), new ValueConverter<List<int>, IEnumerable<int>>(IEnumerable<int> (List<int> v, DbContext context) => ((IEnumerable<int>)v), List<int> (IEnumerable<int> v, DbContext context) => ((List<int>)v)), (ConverterMappingHints)(null)), new CollectionToJsonStringConverter<int>(new JsonCollectionOfStructsReaderWriter<List<int>, int>(JsonInt32ReaderWriter.Instance)), (ConverterMappingHints)(null)),
+            converter: new CompositeValueConverter<List<CompiledModelTestBase.Enum32>, IEnumerable<int>, string>(
+                new CompositeValueConverter<List<CompiledModelTestBase.Enum32>, List<int>, IEnumerable<int>>(
+                    new ValueConverter<List<CompiledModelTestBase.Enum32>, List<int>>(List<int> (List<CompiledModelTestBase.Enum32> v, DbContext context) => v.Select(int (CompiledModelTestBase.Enum32 e) => ((int)e)).ToList(), List<CompiledModelTestBase.Enum32> (List<int> v, DbContext context) => v.Select(CompiledModelTestBase.Enum32 (int e) => ((CompiledModelTestBase.Enum32)e)).ToList()),
+                    new ValueConverter<List<int>, IEnumerable<int>>(IEnumerable<int> (List<int> v, DbContext context) => ((IEnumerable<int>)v), List<int> (IEnumerable<int> v, DbContext context) => ((List<int>)v))),
+                new CollectionToJsonStringConverter<int>(new JsonCollectionOfStructsReaderWriter<List<int>, int>(
+                    JsonInt32ReaderWriter.Instance))),
             storeTypePostfix: StoreTypePostfix.None,
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<List<CompiledModelTestBase.Enum32>, IEnumerable<int>>(
                 new JsonCollectionOfStructsReaderWriter<List<int>, int>(
@@ -10822,7 +10827,9 @@ public partial class ManyTypesEntityType
                 size: 1,
                 unicode: true,
                 dbType: System.Data.DbType.String),
-            converter: new CompositeValueConverter<string, char, string>(new ValueConverter<string, char>(char (string v, DbContext context) => (v.Length < 1 ? '\0' : v[0]), string (char v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)v))), new ValueConverter<char, string>(string (char v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)v)), char (string v, DbContext context) => (v.Length < 1 ? '\0' : v[0]), default(ConverterMappingHints), new ProviderValueSemantics(true, true, default(ProviderValueFormat))), (ConverterMappingHints)(null)),
+            converter: new CompositeValueConverter<string, char, string>(
+                new ValueConverter<string, char>(char (string v, DbContext context) => (v.Length < 1 ? '\0' : v[0]), string (char v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)v))),
+                CharToStringConverter.Instance),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, string>(
                 JsonStringReaderWriter.Instance,
                 new ValueConverter<string, string>(string (string v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)((v.Length < 1 ? '\0' : v[0])))), string (string v, DbContext context) => string.Format(CultureInfo.InvariantCulture, "{0}", ((object)((v.Length < 1 ? '\0' : v[0])))))));
@@ -11084,7 +11091,9 @@ public partial class ManyTypesEntityType
         stringToEnumConverterProperty.TypeMapping = SqlServerLongTypeMapping.Default.Clone(
             comparer: DefaultValueComparer<string>.Default,
             providerValueComparer: DefaultValueComparer<long>.Default,
-            converter: new CompositeValueConverter<string, CompiledModelTestBase.EnumU32, long>(new ValueConverter<string, CompiledModelTestBase.EnumU32>(CompiledModelTestBase.EnumU32 (string v, DbContext context) => StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v), string (CompiledModelTestBase.EnumU32 v, DbContext context) => ((object)v).ToString()), new ValueConverter<CompiledModelTestBase.EnumU32, long>(long (CompiledModelTestBase.EnumU32 value, DbContext context) => ((long)value), CompiledModelTestBase.EnumU32 (long value, DbContext context) => ((CompiledModelTestBase.EnumU32)value), default(ConverterMappingHints), new ProviderValueSemantics(true, true, default(ProviderValueFormat))), (ConverterMappingHints)(null)),
+            converter: new CompositeValueConverter<string, CompiledModelTestBase.EnumU32, long>(
+                new ValueConverter<string, CompiledModelTestBase.EnumU32>(CompiledModelTestBase.EnumU32 (string v, DbContext context) => StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v), string (CompiledModelTestBase.EnumU32 v, DbContext context) => ((object)v).ToString()),
+                EnumToNumberConverter<CompiledModelTestBase.EnumU32, long>.Instance),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, long>(
                 JsonInt64ReaderWriter.Instance,
                 new ValueConverter<string, long>(long (string v, DbContext context) => ((long)(StringEnumConverter<string, CompiledModelTestBase.EnumU32, CompiledModelTestBase.EnumU32>.ConvertToEnum(v))), string (long value, DbContext context) => ((object)((CompiledModelTestBase.EnumU32)value)).ToString())));
@@ -11301,7 +11310,9 @@ public partial class ManyTypesEntityType
                 storeTypeName: "nvarchar(max)",
                 unicode: true,
                 dbType: System.Data.DbType.String),
-            converter: new CompositeValueConverter<string, Uri, string>(new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()), new ValueConverter<Uri, string>(string (Uri v, DbContext context) => ((object)v).ToString(), Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute)), (ConverterMappingHints)(null)),
+            converter: new CompositeValueConverter<string, Uri, string>(
+                new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()),
+                UriToStringConverter.Instance),
             storeTypePostfix: StoreTypePostfix.None,
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, string>(
                 JsonStringReaderWriter.Instance,

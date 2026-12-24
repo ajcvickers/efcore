@@ -37,6 +37,8 @@ public partial class DbContextModel
         var defaultTableMappings = new List<TableMappingBase<ColumnMappingBase>>();
         entityWithConvertedMembers.SetRuntimeAnnotation("Relational:DefaultMappings", defaultTableMappings);
         var microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase = new TableBase("Microsoft.EntityFrameworkCore.Scaffolding.CompiledModelRelationalTestBase+EntityWithConvertedMembers", null, relationalModel);
+        var durationColumnBase = new ColumnBase<ColumnMappingBase>("Duration", "BLOB", microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase);
+        microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase.Columns.Add("Duration", durationColumnBase);
         var idColumnBase = new ColumnBase<ColumnMappingBase>("Id", "INTEGER", microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase);
         microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase.Columns.Add("Id", idColumnBase);
         var kindColumnBase = new ColumnBase<ColumnMappingBase>("Kind", "INTEGER", microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase);
@@ -52,6 +54,7 @@ public partial class DbContextModel
         microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersTableBase.AddTypeMapping(microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase, false);
         defaultTableMappings.Add(microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
         RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)idColumnBase, entityWithConvertedMembers.FindProperty("Id")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
+        RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)durationColumnBase, entityWithConvertedMembers.FindProperty("Duration")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
         RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)kindColumnBase, entityWithConvertedMembers.FindProperty("Kind")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
         RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)whenColumnBase, entityWithConvertedMembers.FindProperty("When")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
         RelationalModel.CreateColumnMapping((ColumnBase<ColumnMappingBase>)wrappedColumnBase, entityWithConvertedMembers.FindProperty("Wrapped")!, microsoftEntityFrameworkCoreScaffoldingCompiledModelRelationalTestBaseEntityWithConvertedMembersMappingBase);
@@ -63,6 +66,9 @@ public partial class DbContextModel
         var idColumn = new Column("Id", "INTEGER", entityWithConvertedMembersTable);
         entityWithConvertedMembersTable.Columns.Add("Id", idColumn);
         idColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<int>(idColumn);
+        var durationColumn = new Column("Duration", "BLOB", entityWithConvertedMembersTable);
+        entityWithConvertedMembersTable.Columns.Add("Duration", durationColumn);
+        durationColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<byte[]>(durationColumn);
         var kindColumn = new Column("Kind", "INTEGER", entityWithConvertedMembersTable);
         entityWithConvertedMembersTable.Columns.Add("Kind", kindColumn);
         kindColumn.Accessors = ColumnAccessorsFactory.CreateGeneric<int>(kindColumn);
@@ -80,6 +86,7 @@ public partial class DbContextModel
         entityWithConvertedMembersTable.AddTypeMapping(entityWithConvertedMembersTableMapping, false);
         tableMappings.Add(entityWithConvertedMembersTableMapping);
         RelationalModel.CreateColumnMapping(idColumn, entityWithConvertedMembers.FindProperty("Id")!, entityWithConvertedMembersTableMapping);
+        RelationalModel.CreateColumnMapping(durationColumn, entityWithConvertedMembers.FindProperty("Duration")!, entityWithConvertedMembersTableMapping);
         RelationalModel.CreateColumnMapping(kindColumn, entityWithConvertedMembers.FindProperty("Kind")!, entityWithConvertedMembersTableMapping);
         RelationalModel.CreateColumnMapping(whenColumn, entityWithConvertedMembers.FindProperty("When")!, entityWithConvertedMembersTableMapping);
         RelationalModel.CreateColumnMapping(wrappedColumn, entityWithConvertedMembers.FindProperty("Wrapped")!, entityWithConvertedMembersTableMapping);

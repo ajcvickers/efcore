@@ -4032,7 +4032,12 @@ public partial class ManyTypesEntityType
         enumsToInt32ListConverterProperty.TypeMapping = InMemoryTypeMapping<string>.Default.Clone(
             comparer: ValueComparer<List<CompiledModelTestBase.Enum32>>.Default,
             providerValueComparer: DefaultValueComparer<string>.Default,
-            converter: new CompositeValueConverter<List<CompiledModelTestBase.Enum32>, IEnumerable<int>, string>(new CompositeValueConverter<List<CompiledModelTestBase.Enum32>, List<int>, IEnumerable<int>>(new ValueConverter<List<CompiledModelTestBase.Enum32>, List<int>>(List<int> (List<CompiledModelTestBase.Enum32> v, DbContext context) => v.Select(int (CompiledModelTestBase.Enum32 e) => ((int)e)).ToList(), List<CompiledModelTestBase.Enum32> (List<int> v, DbContext context) => v.Select(CompiledModelTestBase.Enum32 (int e) => ((CompiledModelTestBase.Enum32)e)).ToList()), new ValueConverter<List<int>, IEnumerable<int>>(IEnumerable<int> (List<int> v, DbContext context) => ((IEnumerable<int>)v), List<int> (IEnumerable<int> v, DbContext context) => ((List<int>)v)), (ConverterMappingHints)(null)), new CollectionToJsonStringConverter<int>(new JsonCollectionOfStructsReaderWriter<List<int>, int>(JsonInt32ReaderWriter.Instance)), (ConverterMappingHints)(null)),
+            converter: new CompositeValueConverter<List<CompiledModelTestBase.Enum32>, IEnumerable<int>, string>(
+                new CompositeValueConverter<List<CompiledModelTestBase.Enum32>, List<int>, IEnumerable<int>>(
+                    new ValueConverter<List<CompiledModelTestBase.Enum32>, List<int>>(List<int> (List<CompiledModelTestBase.Enum32> v, DbContext context) => v.Select(int (CompiledModelTestBase.Enum32 e) => ((int)e)).ToList(), List<CompiledModelTestBase.Enum32> (List<int> v, DbContext context) => v.Select(CompiledModelTestBase.Enum32 (int e) => ((CompiledModelTestBase.Enum32)e)).ToList()),
+                    new ValueConverter<List<int>, IEnumerable<int>>(IEnumerable<int> (List<int> v, DbContext context) => ((IEnumerable<int>)v), List<int> (IEnumerable<int> v, DbContext context) => ((List<int>)v))),
+                new CollectionToJsonStringConverter<int>(new JsonCollectionOfStructsReaderWriter<List<int>, int>(
+                    JsonInt32ReaderWriter.Instance))),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<List<CompiledModelTestBase.Enum32>, IEnumerable<int>>(
                 new JsonCollectionOfStructsReaderWriter<List<int>, int>(
                     JsonInt32ReaderWriter.Instance),
@@ -10747,7 +10752,9 @@ public partial class ManyTypesEntityType
             storeGenerationIndex: -1);
         stringToUriConverterProperty.TypeMapping = InMemoryTypeMapping<string>.Default.Clone(
             providerValueComparer: DefaultValueComparer<string>.Default,
-            converter: new CompositeValueConverter<string, Uri, string>(new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()), new ValueConverter<Uri, string>(string (Uri v, DbContext context) => ((object)v).ToString(), Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute)), (ConverterMappingHints)(null)),
+            converter: new CompositeValueConverter<string, Uri, string>(
+                new ValueConverter<string, Uri>(Uri (string v, DbContext context) => new Uri(v, UriKind.RelativeOrAbsolute), string (Uri v, DbContext context) => ((object)v).ToString()),
+                UriToStringConverter.Instance),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<string, string>(
                 JsonStringReaderWriter.Instance,
                 new ValueConverter<string, string>(string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString(), string (string v, DbContext context) => ((object)new Uri(v, UriKind.RelativeOrAbsolute)).ToString())));

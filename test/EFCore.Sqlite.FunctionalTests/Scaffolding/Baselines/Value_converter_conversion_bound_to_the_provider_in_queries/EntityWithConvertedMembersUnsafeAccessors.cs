@@ -13,6 +13,9 @@ public static class EntityWithConvertedMembersUnsafeAccessors
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Id>k__BackingField")]
     public static extern ref int Id(CompiledModelRelationalTestBase.EntityWithConvertedMembers @this);
 
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Duration>k__BackingField")]
+    public static extern ref TimeSpan Duration(CompiledModelRelationalTestBase.EntityWithConvertedMembers @this);
+
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "<Kind>k__BackingField")]
     public static extern ref CompiledModelRelationalTestBase.WrappedKind Kind(CompiledModelRelationalTestBase.EntityWithConvertedMembers @this);
 
