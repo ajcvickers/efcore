@@ -110,6 +110,17 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
     public virtual Task Where_TimeOnly_as_ticks_Hour()
         => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.TimeOnlyAsTicks.Hour > 5).Select(e => e.Id));
 
+    // The ticks are in the order of the times, so they are compared as they are stored.
+    [Fact]
+    public virtual Task Where_TimeOnly_as_ticks_is_between_parameters()
+    {
+        var start = new TimeOnly(5, 0);
+        var end = new TimeOnly(9, 0);
+
+        return AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>().Where(e => e.TimeOnlyAsTicks.IsBetween(start, end)).Select(e => e.Id));
+    }
+
     [Fact]
     public virtual Task Where_wrapper_member_is_the_provider_value()
         => AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.Wrapped.Value > 300).Select(e => e.Id));

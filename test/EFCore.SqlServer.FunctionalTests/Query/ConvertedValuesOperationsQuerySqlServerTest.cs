@@ -265,6 +265,21 @@ WHERE DATEPART(hour, CAST(DATEADD(nanosecond, CAST([o].[TimeOnlyAsTicks] % CAST(
 """);
     }
 
+    public override async Task Where_TimeOnly_as_ticks_is_between_parameters()
+    {
+        await base.Where_TimeOnly_as_ticks_is_between_parameters();
+
+        AssertSql(
+            """
+@start='180000000000'
+@end='324000000000'
+
+SELECT [o].[Id]
+FROM [OperationsEntity] AS [o]
+WHERE (@start <= @end AND [o].[TimeOnlyAsTicks] >= @start AND [o].[TimeOnlyAsTicks] < @end) OR (@start > @end AND ([o].[TimeOnlyAsTicks] >= @start OR [o].[TimeOnlyAsTicks] < @end))
+""");
+    }
+
     public override async Task Where_wrapper_member_is_the_provider_value()
     {
         await base.Where_wrapper_member_is_the_provider_value();

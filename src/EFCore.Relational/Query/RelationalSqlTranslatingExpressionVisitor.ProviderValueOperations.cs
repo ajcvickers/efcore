@@ -256,7 +256,8 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     {
         // Equals is a comparison, which is made with the provider values where they compare as the model values do.
         if (_model.FindDbFunction(method) is not null
-            || method.Name == nameof(Equals))
+            || method.Name == nameof(Equals)
+            || IsBetweenStoredValues(method, instance, arguments))
         {
             return;
         }
@@ -288,6 +289,37 @@ public partial class RelationalSqlTranslatingExpressionVisitor
                 arguments[i] = ConvertToComputable(arguments[i], usedAsStored);
             }
         }
+    }
+
+    // TimeOnly.IsBetween does nothing but compare, so it is given the provider values where all of them are stored alike and sort
+    // like the times, as the operands of a comparison are.
+    private bool IsBetweenStoredValues(MethodInfo method, SqlExpression? instance, List<SqlExpression> arguments)
+    {
+        if (method.DeclaringType != typeof(TimeOnly)
+            || method.Name != nameof(TimeOnly.IsBetween)
+            || instance is null)
+        {
+            return false;
+        }
+
+        // A parameter or a constant has no type mapping yet. It is given that of the others.
+        SqlExpression? first = null;
+        foreach (var operand in arguments.Prepend(instance))
+        {
+            if (operand.TypeMapping is null)
+            {
+                continue;
+            }
+
+            first ??= operand;
+            if (!ProviderValueCompares(operand, ordering: true)
+                || !HasSameProviderForm(first, operand))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsArithmetic(ExpressionType operatorType, Type type)
