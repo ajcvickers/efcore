@@ -62,6 +62,48 @@ LIMIT 2
         AssertSql();
     }
 
+    public override async Task Member_of_value_converted_value_is_bound_to_the_provider_value()
+    {
+        await base.Member_of_value_converted_value_is_bound_to_the_provider_value();
+
+        AssertSql(
+            """
+@value='200' (Nullable = true)
+
+SELECT "i"."Id"
+FROM "Items" AS "i"
+WHERE "i"."Wrapped" = @value
+ORDER BY "i"."Id"
+""",
+            //
+            """
+SELECT "i"."Wrapped"
+FROM "Items" AS "i"
+ORDER BY "i"."Id"
+""");
+    }
+
+    public override async Task Member_of_composed_value_converted_value_is_bound_to_the_provider_value()
+    {
+        await base.Member_of_composed_value_converted_value_is_bound_to_the_provider_value();
+
+        AssertSql(
+            """
+@level='1' (Nullable = true)
+
+SELECT "i"."Id"
+FROM "Items" AS "i"
+WHERE "i"."Composed" = @level
+ORDER BY "i"."Id"
+""",
+            //
+            """
+SELECT "i"."Composed"
+FROM "Items" AS "i"
+ORDER BY "i"."Id"
+""");
+    }
+
     public override async Task Captured_JSON_setters_use_model_reader(bool async)
     {
         await base.Captured_JSON_setters_use_model_reader(async);

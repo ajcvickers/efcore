@@ -8,6 +8,8 @@ using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.EntityFrameworkCore.Storage.Json;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
 
 namespace Microsoft.EntityFrameworkCore.Scaffolding;
 
@@ -1314,6 +1316,108 @@ public abstract class CompiledModelRelationalTestBase(NonSharedFixture fixture) 
                     };
             });
 
+    // The conversion that a query binds to the provider is the converter's own expression, which a compiled model writes out as
+    // code and compiles again. A member, a method and a shipped converter's member all have to match what the query contains.
+    [Fact]
+    public virtual Task Value_converter_conversion_bound_to_the_provider_in_queries()
+        => Test(
+            BuildModelWithConvertedMembers,
+            model =>
+            {
+                var entityType = model.FindEntityType(typeof(EntityWithConvertedMembers))!;
+                Assert.NotNull(entityType.FindProperty(nameof(EntityWithConvertedMembers.Wrapped))!.GetTypeMapping().Converter);
+
+                // The converter that the provider composes with the first is written as the two that it is, so that the first is the
+                // one that a query can bind.
+#pragma warning disable EF1001 // Internal EF Core API usage.
+                var kindConverter = Assert.IsAssignableFrom<ICompositeValueConverter>(
+                    entityType.FindProperty(nameof(EntityWithConvertedMembers.Kind))!.GetTypeMapping().Converter);
+                Assert.Equal(typeof(WrappedKind), kindConverter.FirstConverter.ModelClrType);
+                Assert.Equal(typeof(ConvertedKind), kindConverter.FirstConverter.ProviderClrType);
+                Assert.Equal(typeof(ConvertedKind), kindConverter.SecondConverter.ModelClrType);
+
+                // What a query compares by after binding the first is what the second says of its provider values.
+                var durationConverter = Assert.IsAssignableFrom<ICompositeValueConverter>(
+                    entityType.FindProperty(nameof(EntityWithConvertedMembers.Duration))!.GetTypeMapping().Converter);
+                Assert.True(durationConverter.SecondConverter.ProviderValueSemantics!.PreservesEquality);
+                Assert.False(durationConverter.SecondConverter.ProviderValueSemantics!.PreservesOrder);
+#pragma warning restore EF1001
+            },
+            async c =>
+            {
+                c.AddRange(
+                    new EntityWithConvertedMembers
+                    {
+                        Id = 1, Wrapped = new WrappedNumber(100), WrappedText = new WrappedText("N1"), When = new DateTime(2020, 1, 1),
+                        Kind = new WrappedKind(ConvertedKind.First), Duration = TimeSpan.FromHours(3)
+                    },
+                    new EntityWithConvertedMembers
+                    {
+                        Id = 2, Wrapped = new WrappedNumber(200), WrappedText = new WrappedText("M2"), When = new DateTime(2022, 1, 1),
+                        Kind = new WrappedKind(ConvertedKind.Second), Duration = TimeSpan.FromHours(2)
+                    },
+                    new EntityWithConvertedMembers
+                    {
+                        Id = 3, Wrapped = new WrappedNumber(300), WrappedText = new WrappedText("N3"), When = new DateTime(2024, 1, 1),
+                        Kind = new WrappedKind(ConvertedKind.Third), Duration = TimeSpan.FromHours(1)
+                    });
+                await c.SaveChangesAsync();
+                c.ChangeTracker.Clear();
+
+                var ticks = new DateTime(2021, 1, 1).Ticks;
+                var kind = ConvertedKind.Second;
+
+                Assert.Equal(
+                    [3],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.Wrapped.Value > 200).Select(e => e.Id).ToListAsync());
+                Assert.Equal(
+                    [1, 3],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.WrappedText.AsText().StartsWith("N")).OrderBy(e => e.Id)
+                        .Select(e => e.Id).ToListAsync());
+                Assert.Equal(
+                    [2, 3],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.When.Ticks > ticks).OrderBy(e => e.Id).Select(e => e.Id)
+                        .ToListAsync());
+                Assert.Equal(
+                    [2, 3],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.Kind.Value >= kind).OrderBy(e => e.Id).Select(e => e.Id)
+                        .ToListAsync());
+
+                // The ticks are stored as bytes, by a second converter.
+                var duration = TimeSpan.FromHours(2).Ticks;
+                Assert.Equal(
+                    [2, 1],
+                    await c.Set<EntityWithConvertedMembers>().Where(e => e.Duration.Ticks >= duration).OrderBy(e => e.Duration.Ticks)
+                        .Select(e => e.Id).ToListAsync());
+
+                using var runtimeModelContext
+                    = CreateContextFactory<DbContext>(BuildModelWithConvertedMembers, IgnoreProviderValueWarning).CreateDbContext();
+                Assert.NotSame(c.Model, runtimeModelContext.Model);
+                Assert.Equal(DurationQuery(runtimeModelContext), DurationQuery(c));
+
+                string DurationQuery(DbContext context)
+                    => context.Set<EntityWithConvertedMembers>().Where(e => e.Duration.Ticks >= duration).OrderBy(e => e.Duration.Ticks)
+                        .Select(e => e.Id).ToQueryString();
+            },
+            IgnoreProviderValueWarning);
+
+    // The bytes of a number that can be negative do not sort like the number, and there is no SQL that converts them back.
+    private static void IgnoreProviderValueWarning(DbContextOptionsBuilder builder)
+        => builder.ConfigureWarnings(w => w.Ignore(CoreEventId.ProviderValueUsedInQueryWarning));
+
+    private static void BuildModelWithConvertedMembers(ModelBuilder modelBuilder)
+        => modelBuilder.Entity<EntityWithConvertedMembers>(
+            eb =>
+            {
+                eb.Property(e => e.Id).ValueGeneratedNever();
+                eb.Property(e => e.Wrapped).HasConversion(v => v.Value, v => new WrappedNumber(v));
+                eb.Property(e => e.WrappedText).HasConversion(v => v.AsText(), v => new WrappedText(v));
+                eb.Property(e => e.When).HasConversion<DateTimeToTicksConverter>();
+                eb.Property(e => e.Kind).HasConversion(v => v.Value, v => new WrappedKind(v));
+                eb.Property(e => e.Duration).HasConversion(
+                    new TimeSpanToTicksConverter().ComposeWith(new NumberToBytesConverter<long>()));
+            });
+
     [Fact]
     public virtual Task DbFunctions()
         => Test<DbFunctionContext>(
@@ -1747,6 +1851,36 @@ public partial class DbContextModel
     {
         public string Name { get; set; } = null!;
         public List<TagComplex> Tags { get; set; } = [];
+    }
+
+    public enum ConvertedKind
+    {
+        First = 1,
+        Second = 2,
+        Third = 3
+    }
+
+    // The provider type is an enum, which is stored as a number: the two converters are composed.
+    public readonly record struct WrappedKind(ConvertedKind Value);
+
+    public readonly record struct WrappedNumber(int Value);
+
+    public class WrappedText(string text)
+    {
+        private readonly string _text = text;
+
+        public string AsText()
+            => _text;
+    }
+
+    public class EntityWithConvertedMembers
+    {
+        public int Id { get; set; }
+        public WrappedNumber Wrapped { get; set; }
+        public WrappedText WrappedText { get; set; } = null!;
+        public DateTime When { get; set; }
+        public WrappedKind Kind { get; set; }
+        public TimeSpan Duration { get; set; }
     }
 
     public class OwnerWithComplex

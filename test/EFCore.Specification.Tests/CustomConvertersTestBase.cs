@@ -543,8 +543,8 @@ public abstract class CustomConvertersTestBase<TFixture>(TFixture fixture) : Bui
     public virtual void Value_conversion_with_property_named_value()
     {
         using var context = CreateContext();
-        Assert.Throws<InvalidOperationException>(()
-            => context.Set<EntityWithValueWrapper>().SingleOrDefault(e => e.Wrapper.Value == "foo"));
+
+        Assert.NotNull(context.Set<EntityWithValueWrapper>().SingleOrDefault(e => e.Wrapper.Value == "foo"));
     }
 
     [Fact]

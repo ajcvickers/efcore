@@ -17,10 +17,6 @@ public class CustomConvertersInMemoryTest(CustomConvertersInMemoryTest.CustomCon
         => Task.CompletedTask;
 
     // FK constraint checking
-    public override void Value_conversion_with_property_named_value()
-        => Assert.ThrowsAny<XunitException>(base.Value_conversion_with_property_named_value);
-
-    // FK constraint checking
     public override void Collection_property_as_scalar_Any()
         => Assert.ThrowsAny<XunitException>(base.Collection_property_as_scalar_Any);
 
