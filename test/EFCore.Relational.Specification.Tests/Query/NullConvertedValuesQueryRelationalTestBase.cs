@@ -357,6 +357,83 @@ public abstract class NullConvertedValuesQueryRelationalTestBase<TFixture>(TFixt
             elementSorter: e => e.Key);
 
     [Fact]
+    public virtual Task Null_stored_as_value_less_than_constant()
+        => AssertQueryScalar(ss => ss.Set<Cat>().Where(e => e.OwnerId < 6).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Null_stored_as_value_greater_than_or_equal_negative_constant()
+        => AssertQueryScalar(ss => ss.Set<Cat>().Where(e => e.OwnerId >= -1).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Null_stored_as_value_not_less_than_constant()
+        => AssertQueryScalar(ss => ss.Set<Cat>().Where(e => !(e.OwnerId < 6)).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Null_stored_as_value_less_than_column()
+        => AssertQueryScalar(ss => ss.Set<Cat>().Where(e => e.OwnerId <= e.OtherOwnerId).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Null_stored_as_value_equal_unconverted_column()
+        => AssertQueryScalar(ss => ss.Set<Cat>().Where(e => e.OwnerId == e.PlainId).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Null_stored_as_value_not_equal_unconverted_column()
+        => AssertQueryScalar(ss => ss.Set<Cat>().Where(e => e.OwnerId != e.PlainId).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Null_stored_as_value_coalesced_equal_constant()
+        => AssertQueryScalar(ss => ss.Set<Cat>().Where(e => (e.OwnerId ?? 9) == 9).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task Null_stored_as_value_added_to_constant_equal_null()
+        => AssertQueryScalar(ss => ss.Set<Cat>().Where(e => (e.OwnerId + 1) == null).Select(e => e.Id));
+
+    [Fact]
+    public virtual async Task Null_stored_as_value_less_than_parameter()
+    {
+        foreach (var ownerId in new int?[] { 6, null })
+        {
+            await AssertQueryScalar(
+                ss => ss.Set<Cat>().Where(e => e.OwnerId < ownerId).Select(e => e.Id), assertEmpty: ownerId == null);
+        }
+    }
+
+    [Fact]
+    public virtual Task Select_coalesced_null_stored_as_value()
+        => AssertQueryScalar(ss => ss.Set<Cat>().OrderBy(e => e.Id).Select(e => e.OwnerId ?? 9), assertOrder: true);
+
+    [Fact]
+    public virtual Task Aggregates_over_null_stored_as_value()
+        => AssertQuery(
+            ss => ss.Set<Cat>().GroupBy(e => e.Id > 0).Select(
+                g => new
+                {
+                    Min = g.Min(e => e.VetId),
+                    Max = g.Max(e => e.VetId),
+                    Sum = g.Sum(e => e.VetId),
+                    Average = g.Average(e => e.VetId),
+                    Count = g.Count(e => e.VetId != null)
+                }));
+
+    [Fact]
+    public virtual Task Min_over_null_stored_as_value()
+        => AssertMin(async: true, ss => ss.Set<Cat>(), e => e.VetId);
+
+    // The column isn't nullable.
+    [Fact]
+    public virtual Task ExecuteUpdate_to_conditional_null_stored_as_value()
+        => TestHelpers.ExecuteWithStrategyInTransactionAsync(
+            () => Fixture.CreateContext(),
+            (facade, transaction) => facade.UseTransaction(transaction.GetDbTransaction()),
+            async context =>
+            {
+                await context.Set<Cat>().ExecuteUpdateAsync(
+                    s => s.SetProperty(e => e.OwnerId, e => e.Id == 3 ? e.OwnerId : null));
+
+                Assert.Equal([null, null, 7, null], await context.Set<Cat>().OrderBy(e => e.Id).Select(e => e.OwnerId).ToListAsync());
+            });
+
+    [Fact]
     public virtual Task Json_value_stored_as_null_equal_constant()
         => AssertQueryScalar(ss => ss.Set<Cat>().Where(e => e.Details.Breed == Breed.Unknown).Select(e => e.Id));
 
@@ -425,6 +502,7 @@ public abstract class NullConvertedValuesQueryRelationalTestBase<TFixture>(TFixt
                     Assert.Equal(expected.OwnerId, actual.OwnerId);
                     Assert.Equal(expected.OtherOwnerId, actual.OtherOwnerId);
                     Assert.Equal(expected.VetId, actual.VetId);
+                    Assert.Equal(expected.PlainId, actual.PlainId);
                     Assert.Equal(expected.Name, actual.Name);
                     Assert.Equal(expected.Details.Breed, actual.Details.Breed);
                     Assert.Equal(expected.Details.OwnerId, actual.Details.OwnerId);
@@ -448,6 +526,7 @@ public abstract class NullConvertedValuesQueryRelationalTestBase<TFixture>(TFixt
         public int? OwnerId { get; set; }
         public int? OtherOwnerId { get; set; }
         public int? VetId { get; set; }
+        public int? PlainId { get; set; }
         public string Name { get; set; }
         public CatDetails Details { get; set; }
     }
@@ -497,6 +576,8 @@ public abstract class NullConvertedValuesQueryRelationalTestBase<TFixture>(TFixt
                 OwnerId = ownerId,
                 OtherOwnerId = otherOwnerId,
                 VetId = vetId,
+                // The same as the owner, except that the fourth is the value that null is stored as.
+                PlainId = id == 4 ? 0 : ownerId,
                 Name = name,
                 Details = new CatDetails { Breed = breed, OwnerId = ownerId }
             };

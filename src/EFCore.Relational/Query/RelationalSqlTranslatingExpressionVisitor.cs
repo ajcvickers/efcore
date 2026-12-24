@@ -447,7 +447,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             _ => node.NodeType
         };
 
-        return TranslationFailed(node.Left, visitedLeft, out var sqlLeft) || TranslationFailed(node.Right, visitedRight, out var sqlRight) ? QueryCompilationContext.NotTranslatedExpression : uncheckedNodeTypeVariant == ExpressionType.Coalesce ? _sqlExpressionFactory.Coalesce(sqlLeft!, sqlRight!) : MakeBinary(uncheckedNodeTypeVariant, sqlLeft!, sqlRight!) ?? QueryCompilationContext.NotTranslatedExpression;
+        return TranslationFailed(node.Left, visitedLeft, out var sqlLeft) || TranslationFailed(node.Right, visitedRight, out var sqlRight) ? QueryCompilationContext.NotTranslatedExpression : uncheckedNodeTypeVariant == ExpressionType.Coalesce ? _sqlExpressionFactory.Coalesce(IsStoredLikeNull(sqlRight!, sqlLeft!) ? sqlLeft! : RestoreNull(sqlLeft!), sqlRight!) : MakeBinary(uncheckedNodeTypeVariant, sqlLeft!, sqlRight!) ?? QueryCompilationContext.NotTranslatedExpression;
 
         Expression ProcessGetType(StructuralTypeReferenceExpression typeReference, Type comparisonType, bool match)
         {
@@ -1934,6 +1934,13 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
         var selector = TranslateAggregateArgument(enumerableExpression.Selector);
         if (selector is SqlExpression sqlSelector)
         {
+            // Aggregates skip nulls, except where the rows are counted. A null that is stored as zero doesn't change a sum.
+            if (method.Name is not (nameof(Queryable.Count) or nameof(Queryable.LongCount))
+                && !(method.Name is nameof(Queryable.Sum) && StoresNullAsZero(sqlSelector)))
+            {
+                selector = sqlSelector = RestoreNull(sqlSelector);
+            }
+
             if (method.Name is nameof(Queryable.Min) or nameof(Queryable.Max)
                 && (method.DeclaringType == typeof(Queryable) || method.DeclaringType == typeof(Enumerable)))
             {
@@ -1951,6 +1958,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor : ExpressionVisit
             && method.Name is nameof(Queryable.Count) or nameof(Queryable.LongCount)
             && !enumerableExpression.IsDistinct
             && TryGetNullCheckedColumn(enumerableExpression.Predicate) is ColumnExpression nullCheckedColumn
+            && !StoresNullAsValue(nullCheckedColumn)
             && IsCountOverNullableColumnSupported(nullCheckedColumn, selector))
         {
             // Counting rows where x isn't null is just COUNT(x), which unlike COUNT(CASE WHEN x IS NOT NULL THEN 1 END) can use

@@ -822,8 +822,8 @@ public class SqlExpressionFactory : ISqlExpressionFactory
             return elseResult ?? nullResult;
         }
 
-        // omit `ELSE NULL` (this makes it easier to compare/reuse expressions)
-        if (elseResult is SqlConstantExpression { Value: null })
+        // omit `ELSE NULL` (this makes it easier to compare/reuse expressions), unless null may be stored as a value
+        if (elseResult is SqlConstantExpression { Value: null, TypeMapping: not { Converter.ConvertsNulls: true } })
         {
             elseResult = null;
         }
@@ -886,7 +886,7 @@ public class SqlExpressionFactory : ISqlExpressionFactory
                         return left;
                     // a == b ? null : a -> NULLIF(a, b)
                     // NULLIF is also NULL when a == b, so its nullability doesn't follow from its arguments: never propagate.
-                    case SqlConstantExpression { Value: null }:
+                    case SqlConstantExpression { Value: null, TypeMapping: not { Converter.ConvertsNulls: true } }:
                         return Function("NULLIF", [left, right], nullable: true, Statics.FalseArrays[2], left.Type, left.TypeMapping);
                 }
             }
@@ -900,7 +900,7 @@ public class SqlExpressionFactory : ISqlExpressionFactory
                     case var _ when ifEqual.Equals(left):
                         return right;
                     // a == b ? null : b -> NULLIF(b, a)
-                    case SqlConstantExpression { Value: null }:
+                    case SqlConstantExpression { Value: null, TypeMapping: not { Converter.ConvertsNulls: true } }:
                         return Function("NULLIF", [right, left], nullable: true, Statics.FalseArrays[2], right.Type, right.TypeMapping);
                 }
             }

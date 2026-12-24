@@ -676,7 +676,7 @@ ORDER BY [c].[Id]
 
         AssertSql(
             """
-SELECT [c].[Id], [c].[Breed], [c].[Name], [c].[OtherBreed], [c].[OtherOwnerId], [c].[OwnerId], [c].[VetId], [c].[Details]
+SELECT [c].[Id], [c].[Breed], [c].[Name], [c].[OtherBreed], [c].[OtherOwnerId], [c].[OwnerId], [c].[PlainId], [c].[VetId], [c].[Details]
 FROM [Cat] AS [c]
 """);
     }
@@ -690,6 +690,189 @@ FROM [Cat] AS [c]
 SELECT [c].[Breed] AS [Key], COUNT(*) AS [Count]
 FROM [Cat] AS [c]
 GROUP BY [c].[Breed]
+""");
+    }
+
+    public override async Task Null_stored_as_value_less_than_constant()
+    {
+        await base.Null_stored_as_value_less_than_constant();
+
+        AssertSql(
+            """
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE [c].[OwnerId] < 6 AND [c].[OwnerId] <> 0
+""");
+    }
+
+    public override async Task Null_stored_as_value_greater_than_or_equal_negative_constant()
+    {
+        await base.Null_stored_as_value_greater_than_or_equal_negative_constant();
+
+        AssertSql(
+            """
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE [c].[OwnerId] >= -1 AND [c].[OwnerId] <> 0
+""");
+    }
+
+    public override async Task Null_stored_as_value_not_less_than_constant()
+    {
+        await base.Null_stored_as_value_not_less_than_constant();
+
+        AssertSql(
+            """
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE [c].[OwnerId] >= 6 OR [c].[OwnerId] = 0
+""");
+    }
+
+    public override async Task Null_stored_as_value_less_than_column()
+    {
+        await base.Null_stored_as_value_less_than_column();
+
+        AssertSql(
+            """
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE [c].[OwnerId] <= [c].[OtherOwnerId] AND [c].[OwnerId] <> 0 AND [c].[OtherOwnerId] <> 0
+""");
+    }
+
+    public override async Task Null_stored_as_value_equal_unconverted_column()
+    {
+        await base.Null_stored_as_value_equal_unconverted_column();
+
+        AssertSql(
+            """
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE NULLIF([c].[OwnerId], 0) = [c].[PlainId] OR (NULLIF([c].[OwnerId], 0) IS NULL AND [c].[PlainId] IS NULL)
+""");
+    }
+
+    public override async Task Null_stored_as_value_not_equal_unconverted_column()
+    {
+        await base.Null_stored_as_value_not_equal_unconverted_column();
+
+        AssertSql(
+            """
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE (NULLIF([c].[OwnerId], 0) <> [c].[PlainId] OR NULLIF([c].[OwnerId], 0) IS NULL OR [c].[PlainId] IS NULL) AND (NULLIF([c].[OwnerId], 0) IS NOT NULL OR [c].[PlainId] IS NOT NULL)
+""");
+    }
+
+    public override async Task Null_stored_as_value_coalesced_equal_constant()
+    {
+        await base.Null_stored_as_value_coalesced_equal_constant();
+
+        AssertSql(
+            """
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE COALESCE(NULLIF([c].[OwnerId], 0), 9) = 9
+""");
+    }
+
+    public override async Task Null_stored_as_value_added_to_constant_equal_null()
+    {
+        await base.Null_stored_as_value_added_to_constant_equal_null();
+
+        AssertSql(
+            """
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE NULLIF([c].[OwnerId], 0) + 1 = 0 OR NULLIF([c].[OwnerId], 0) IS NULL
+""");
+    }
+
+    public override async Task Null_stored_as_value_less_than_parameter()
+    {
+        await base.Null_stored_as_value_less_than_parameter();
+
+        AssertSql(
+            """
+@ownerId='6' (Nullable = true)
+
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE [c].[OwnerId] < @ownerId AND [c].[OwnerId] <> 0 AND @ownerId <> 0
+""",
+            //
+            """
+@ownerId='0' (Nullable = true)
+
+SELECT [c].[Id]
+FROM [Cat] AS [c]
+WHERE [c].[OwnerId] < @ownerId AND [c].[OwnerId] <> 0 AND @ownerId <> 0
+""");
+    }
+
+    public override async Task Select_coalesced_null_stored_as_value()
+    {
+        await base.Select_coalesced_null_stored_as_value();
+
+        AssertSql(
+            """
+SELECT COALESCE(NULLIF([c].[OwnerId], 0), 9)
+FROM [Cat] AS [c]
+ORDER BY [c].[Id]
+""");
+    }
+
+    public override async Task Aggregates_over_null_stored_as_value()
+    {
+        await base.Aggregates_over_null_stored_as_value();
+
+        AssertSql(
+            """
+SELECT MIN(NULLIF([c0].[VetId], -1)) AS [Min], MAX(NULLIF([c0].[VetId], -1)) AS [Max], COALESCE(SUM(NULLIF([c0].[VetId], -1)), 0) AS [Sum], AVG(CAST(NULLIF([c0].[VetId], -1) AS float)) AS [Average], COUNT(CASE
+    WHEN [c0].[VetId] <> -1 THEN 1
+END) AS [Count]
+FROM (
+    SELECT [c].[VetId], CASE
+        WHEN [c].[Id] > 0 THEN CAST(1 AS bit)
+        ELSE CAST(0 AS bit)
+    END AS [Key]
+    FROM [Cat] AS [c]
+) AS [c0]
+GROUP BY [c0].[Key]
+""");
+    }
+
+    public override async Task Min_over_null_stored_as_value()
+    {
+        await base.Min_over_null_stored_as_value();
+
+        AssertSql(
+            """
+SELECT MIN(NULLIF([c].[VetId], -1))
+FROM [Cat] AS [c]
+""");
+    }
+
+    public override async Task ExecuteUpdate_to_conditional_null_stored_as_value()
+    {
+        await base.ExecuteUpdate_to_conditional_null_stored_as_value();
+
+        AssertSql(
+            """
+SET NOCOUNT OFF;
+UPDATE [c]
+SET [c].[OwnerId] = CASE
+    WHEN [c].[Id] = 3 THEN [c].[OwnerId]
+    ELSE 0
+END
+FROM [Cat] AS [c]
+""",
+            //
+            """
+SELECT [c].[OwnerId]
+FROM [Cat] AS [c]
+ORDER BY [c].[Id]
 """);
     }
 

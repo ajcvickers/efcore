@@ -167,10 +167,23 @@ public partial class RelationalSqlTranslatingExpressionVisitor
                 return valueList;
             }
 
+            if (!ordering && !StoreNullAlike(left, right))
+            {
+                (left, right) = (RestoreNull(left), RestoreNull(right));
+            }
+
             (left, right) = AlignProviderValues(left, right, ordering);
         }
+        else if (operatorType is not (ExpressionType.AndAlso or ExpressionType.OrElse))
+        {
+            (left, right) = (RestoreNull(left), RestoreNull(right));
+        }
 
-        return _sqlExpressionFactory.MakeBinary(operatorType, left, right, typeMapping: null);
+        var result = _sqlExpressionFactory.MakeBinary(operatorType, left, right, typeMapping: null);
+
+        return ordering && result is SqlBinaryExpression comparison
+            ? ExcludeNullStoredAsValue(ExcludeNullStoredAsValue(comparison, comparison.Left), comparison.Right)
+            : result;
 
         static ExpressionType Flip(ExpressionType operatorType)
             => operatorType switch
@@ -182,6 +195,81 @@ public partial class RelationalSqlTranslatingExpressionVisitor
                 _ => throw new UnreachableException()
             };
     }
+
+    // Whether the converter of the expression stores null as a value.
+    private bool StoresNullAsValue(SqlExpression expression)
+        => expression.TypeMapping is { Converter.ConvertsNulls: true } typeMapping
+            && !typeMapping.IsStoredAsNull(null, ((RelationalQueryCompilationContext)_queryCompilationContext).Context);
+
+    private bool StoresNullAsZero(SqlExpression expression)
+        => StoresNullAsValue(expression)
+            && expression.TypeMapping!.Converter is { } converter
+            && converter.ProviderClrType.UnwrapNullableType() is { IsValueType: true } providerClrType
+            && Equals(
+                converter.ConvertToProvider(null, ((RelationalQueryCompilationContext)_queryCompilationContext).Context),
+                Activator.CreateInstance(providerClrType));
+
+    // Whether the constant is stored as the value that null is stored as by the converter of the other expression.
+    private bool IsStoredLikeNull(SqlExpression constant, SqlExpression expression)
+    {
+        if (constant is not SqlConstantExpression { Value: { } value }
+            || !StoresNullAsValue(expression)
+            || expression.TypeMapping!.Converter is not { } converter
+            || value.GetType() != converter.ModelClrType.UnwrapNullableType())
+        {
+            return false;
+        }
+
+        var context = ((RelationalQueryCompilationContext)_queryCompilationContext).Context;
+
+        return Equals(converter.ConvertToProvider(value, context), converter.ConvertToProvider(null, context));
+    }
+
+    private SqlConstantExpression StoredNull(SqlExpression expression)
+        => new(null, expression.Type, expression.TypeMapping);
+
+    // Whether null is stored in the same way for both sides of an equality. A constant or parameter without a type mapping gets
+    // that of the other side, and keys and foreign keys are always compared as they are stored.
+    private bool StoreNullAlike(SqlExpression left, SqlExpression right)
+    {
+        if (left.TypeMapping is null || right.TypeMapping is null || IsKeyOrForeignKey(left) || IsKeyOrForeignKey(right))
+        {
+            return true;
+        }
+
+        var leftStoresNull = StoresNullAsValue(left);
+        if (leftStoresNull != StoresNullAsValue(right))
+        {
+            return false;
+        }
+
+        var context = ((RelationalQueryCompilationContext)_queryCompilationContext).Context;
+
+        return !leftStoresNull
+            || Equals(
+                left.TypeMapping.Converter!.ConvertToProvider(null, context),
+                right.TypeMapping.Converter!.ConvertToProvider(null, context));
+    }
+
+    // Turns the value that null is stored as back into null, for an operation that treats null differently from a value.
+    private SqlExpression RestoreNull(SqlExpression expression)
+        => expression is not (SqlConstantExpression or SqlParameterExpression) && StoresNullAsValue(expression)
+            ? _sqlExpressionFactory.Function(
+                "NULLIF",
+                [expression, StoredNull(expression)],
+                nullable: true,
+                argumentsPropagateNullability: Statics.FalseArrays[2],
+                expression.Type,
+                expression.TypeMapping)
+            : expression;
+
+    // Null is neither less nor greater than anything, unlike the value it is stored as. This is a separate condition rather than
+    // a conversion of the operand, so that the comparison can use an index.
+    private SqlExpression ExcludeNullStoredAsValue(SqlExpression comparison, SqlExpression operand)
+        => operand is SqlConstantExpression { Value: not null } or SqlParameterExpression { IsNullable: false }
+            || !StoresNullAsValue(operand)
+                ? comparison
+                : _sqlExpressionFactory.AndAlso(comparison, _sqlExpressionFactory.NotEqual(operand, StoredNull(operand)));
 
     // An ordering comparison of a value whose provider values are a known map with a constant or a parameter becomes a test for
     // the provider values whose model values satisfy it. Unlike a conversion of the provider value, that can use an index.
