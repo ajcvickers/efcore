@@ -762,18 +762,16 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor
                 Type type,
                 RelationalTypeMapping typeMapping,
                 ColumnExpression? column = null)
-                => TranslateSetterValueSelector(source, valueSelector, type) is SqlExpression translatedSelector
-                    // Apply the type mapping of the column (translated from the property selector above) to the value. A value that is
-                    // not in the form that the column stores is first converted to it.
-                    ? _sqlExpressionFactory.ApplyTypeMapping(
-                        column is null ? translatedSelector : _sqlTranslator.ConvertToStorable(translatedSelector, column),
-                        typeMapping)
+                => TranslateSetterValueSelector(source, valueSelector, type, column) is SqlExpression translatedSelector
+                    // Apply the type mapping of the column (translated from the property selector above) to the value.
+                    ? _sqlExpressionFactory.ApplyTypeMapping(translatedSelector, typeMapping)
                     : throw new InvalidOperationException(RelationalStrings.InvalidValueInSetProperty(valueSelector.Print()));
 
             Expression TranslateSetterValueSelector(
                 ShapedQueryExpression source,
                 Expression valueSelector,
-                Type propertyType)
+                Type propertyType,
+                ColumnExpression? column = null)
             {
                 var remappedValueSelector = valueSelector is LambdaExpression lambdaExpression
                     ? RemapLambdaBody(source, lambdaExpression)
@@ -786,9 +784,14 @@ public partial class RelationalQueryableMethodTranslatingExpressionVisitor
 
                 var result = _sqlTranslator.TranslateProjection(remappedValueSelector, applyDefaultTypeMapping: false);
 
-                return result is null
-                    ? throw new InvalidOperationException(RelationalStrings.InvalidValueInSetProperty(valueSelector.Print()))
-                    : result;
+                // A value that is not in the form that the column stores is converted to it.
+                if (column is not null)
+                {
+                    result = _sqlTranslator.ConvertToStorable(remappedValueSelector, result as SqlExpression, column);
+                }
+
+                return result
+                    ?? throw new InvalidOperationException(RelationalStrings.InvalidValueInSetProperty(valueSelector.Print()));
             }
 
             void CheckColumnOnSameTable(ColumnExpression column, LambdaExpression propertySelector)

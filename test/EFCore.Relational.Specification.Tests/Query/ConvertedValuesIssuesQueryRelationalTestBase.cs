@@ -325,21 +325,32 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
             ss => ss.Set<IssuesEntity>().Where(e => e.PurchasedDeclared.Date >= from && e.PurchasedDeclared.Date <= to).Select(e => e.Id));
     }
 
-    // Not fixed: the provider translates no AddHours of a DateTimeOffset, and the DateTimeOffset that the converter makes of a
-    // DateTime that the database computes is the converter's conversion from the provider, which is not recognised.
+    // Translated where the provider translates the method for a DateTimeOffset.
     [Fact]
-    public virtual async Task Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_AddHours()
-    {
-        using var context = CreateContext();
-        await using var transaction = await context.Database.BeginTransactionAsync();
+    public virtual Task Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_AddHours()
+        => AssertWhenIsAnHourLater(s => s.SetProperty(e => e.When, e => e.When.AddHours(1)));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => context.Set<IssuesEntity>().ExecuteUpdateAsync(s => s.SetProperty(e => e.When, e => e.When.AddHours(1))));
+    // The converter says nothing, so this is translated only where the provider translates the constructor. Where the converter says that
+    // its provider values compare as the dates do, it is always translated, which ConvertedValuesSettersQueryRelationalTestBase tests.
+    [Fact]
+    public virtual Task Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_made_from_DateTime()
+        => AssertWhenIsAnHourLater(s => s.SetProperty(e => e.When, e => new DateTimeOffset(e.When.DateTime.AddHours(1))));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => context.Set<IssuesEntity>().ExecuteUpdateAsync(
-                s => s.SetProperty(e => e.When, e => new DateTimeOffset(e.When.DateTime.AddHours(1)))));
-    }
+    private Task AssertWhenIsAnHourLater(Action<UpdateSettersBuilder<IssuesEntity>> setters)
+        => TestHelpers.ExecuteWithStrategyInTransactionAsync(
+            CreateContext,
+            (facade, transaction) => facade.UseTransaction(transaction.GetDbTransaction()),
+            async context =>
+            {
+                var before = await context.Set<IssuesEntity>().OrderBy(e => e.Id).Select(e => e.When).ToListAsync();
+                Fixture.ListLoggerFactory.Clear();
+
+                await context.Set<IssuesEntity>().ExecuteUpdateAsync(setters);
+
+                Assert.Equal(
+                    before.Select(w => w.DateTime.AddHours(1)),
+                    (await context.Set<IssuesEntity>().OrderBy(e => e.Id).Select(e => e.When).ToListAsync()).Select(w => w.DateTime));
+            });
 
     [Fact]
     public virtual Task Issue_33190_DateTimeOffset_as_DateTime_member_AddHours()

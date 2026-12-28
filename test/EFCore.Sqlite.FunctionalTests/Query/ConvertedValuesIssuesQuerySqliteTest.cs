@@ -527,7 +527,16 @@ WHERE rtrim(rtrim(strftime('%Y-%m-%d %H:%M:%f', substr(CAST("i"."PurchasedDeclar
 
     public override async Task Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_AddHours()
     {
-        await base.Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_AddHours();
+        // SQLite has no DateTimeOffset.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => base.Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_AddHours());
+
+        AssertSql();
+    }
+
+    public override async Task Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_made_from_DateTime()
+    {
+        // SQLite has no DateTimeOffset.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => base.Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_made_from_DateTime());
 
         AssertSql();
     }

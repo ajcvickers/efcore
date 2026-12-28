@@ -532,7 +532,38 @@ WHERE CONVERT(date, CAST(SUBSTRING(CONVERT(varchar(20), [i].[PurchasedDeclared])
     {
         await base.Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_AddHours();
 
-        AssertSql();
+        AssertSql(
+            """
+SET NOCOUNT OFF;
+UPDATE [i]
+SET [i].[When] = DATEADD(hour, CAST(1.0E0 AS int), [i].[When])
+FROM [IssuesEntity] AS [i]
+""",
+            //
+            """
+SELECT [i].[When]
+FROM [IssuesEntity] AS [i]
+ORDER BY [i].[Id]
+""");
+    }
+
+    public override async Task Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_made_from_DateTime()
+    {
+        await base.Issue_33190_ExecuteUpdate_DateTimeOffset_as_DateTime_made_from_DateTime();
+
+        AssertSql(
+            """
+SET NOCOUNT OFF;
+UPDATE [i]
+SET [i].[When] = TODATETIMEOFFSET(DATEADD(hour, CAST(1.0E0 AS int), [i].[When]), '+00:00')
+FROM [IssuesEntity] AS [i]
+""",
+            //
+            """
+SELECT [i].[When]
+FROM [IssuesEntity] AS [i]
+ORDER BY [i].[Id]
+""");
     }
 
     public override async Task Issue_33190_DateTimeOffset_as_DateTime_member_AddHours()

@@ -58,12 +58,13 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         Expression? translatedNode,
         Expression? translatedOther,
         bool ordering)
+        => translatedNode is not SqlExpression && translatedOther is SqlExpression { TypeMapping: { } typeMapping }
+            ? TryBindFromProviderValue(node, typeMapping, ordering)
+            : null;
+
+    private SqlExpression? TryBindFromProviderValue(Expression node, RelationalTypeMapping typeMapping, bool ordering)
     {
-        if (translatedNode is SqlExpression
-            || translatedOther is not SqlExpression
-            {
-                TypeMapping: { Converter: { ConvertsNulls: false } converter, ProviderValueSemantics: { } semantics } typeMapping
-            }
+        if (typeMapping is not { Converter: { ConvertsNulls: false } converter, ProviderValueSemantics: { } semantics }
             || !(ordering ? semantics.PreservesOrder : semantics.PreservesEquality)
             || converter.ConvertFromProviderExpression is not { Parameters: [var parameter, var context], Body: var body }
             || UsesContext(body, context)
@@ -97,6 +98,38 @@ public partial class RelationalSqlTranslatingExpressionVisitor
 
         return new ClrTypeChangeExpression(
             _sqlExpressionFactory.ApplyTypeMapping(providerValue, providerTypeMapping), node.Type, typeMapping);
+    }
+
+    // The value that a column is set to, where it is the conversion from the provider of the column's own converter. What that is
+    // applied to is then what is stored. It is read back as the value whatever it is, but a comparison only finds it where it is
+    // also what the converter writes for the value. As for a comparison, a converter that says nothing about its provider values has
+    // not said that it is. A conversion that does not change the type is an expression that is written for other reasons too, such
+    // as a part of a text, so it is not matched.
+    private SqlExpression? TryBindFromProviderValue(Expression value, ColumnExpression column)
+    {
+        while (value is UnaryExpression { NodeType: ExpressionType.Convert, Operand: var operand }
+               && operand.Type.UnwrapNullableType() == value.Type.UnwrapNullableType())
+        {
+            value = operand;
+        }
+
+        if (column.TypeMapping is not { Converter: { } converter } typeMapping
+            || converter.ModelClrType.UnwrapNullableType() == converter.ProviderClrType.UnwrapNullableType())
+        {
+            return null;
+        }
+
+        var translationErrorDetails = TranslationErrorDetails;
+        PushTranslationScope(null);
+        try
+        {
+            return TryBindFromProviderValue(value, typeMapping, ordering: false);
+        }
+        finally
+        {
+            PopTranslationScope();
+            TranslationErrorDetails = translationErrorDetails;
+        }
     }
 
     // A conversion that uses the context is not one that an expression in a query can be.
@@ -243,11 +276,17 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     ///     doing so can result in application failures when updating to a new Entity Framework Core release.
     /// </summary>
     [EntityFrameworkInternal]
-    public virtual SqlExpression ConvertToStorable(SqlExpression value, ColumnExpression column)
+    public virtual SqlExpression? ConvertToStorable(Expression source, SqlExpression? value, ColumnExpression column)
     {
         // Makes a value that is to be stored in a column what the column stores for it: a value that is stored in another form is
         // first made the value as the database would hold it with no value converter, and that is made the provider value of the
-        // column's converter, if it has one. Where the provider cannot convert it, it is stored as it is, with the warning.
+        // column's converter, if it has one. Where the provider cannot translate or convert it, but what it was translated from is
+        // the converter's own conversion, what that is applied to is stored. Otherwise it is stored as it is, with the warning.
+        if (value is null)
+        {
+            return TryBindFromProviderValue(source, column);
+        }
+
         var mappedValue = value.Type.UnwrapNullableType() == column.Type.UnwrapNullableType()
             ? MapComputedValueAsUnconverted(value, column)
             : value;
@@ -275,6 +314,11 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         {
             if (TryConvertToProviderValue(unconvertedValue, column) is not { } providerValue)
             {
+                if (TryBindFromProviderValue(source, column) is { } boundValue)
+                {
+                    return boundValue;
+                }
+
                 LogProviderValueUsed(column);
                 return value;
             }
