@@ -39,8 +39,9 @@ public abstract class ProviderValueFormat
     ///     digits in the invariant culture as <see cref="NumberToStringConverter{TNumber}" /> writes them, for a
     ///     <see cref="DateTime" />, <c>yyyy-MM-dd HH:mm:ss.FFFFFFF</c> as <see cref="DateTimeToStringConverter" /> writes it,
     ///     for a <see cref="DateTimeOffset" />, <c>yyyy-MM-dd HH:mm:ss.FFFFFFFzzz</c> as
-    ///     <see cref="DateTimeOffsetToStringConverter" /> writes it, and for a <see cref="TimeOnly" />, <c>HH:mm:ss</c> with
-    ///     seven digits of a fraction of a second where there is one, as <see cref="TimeOnlyToStringConverter" /> writes it.
+    ///     <see cref="DateTimeOffsetToStringConverter" /> writes it, for a <see cref="TimeOnly" />, <c>HH:mm:ss</c> with
+    ///     seven digits of a fraction of a second where there is one, as <see cref="TimeOnlyToStringConverter" /> writes it, and
+    ///     for a <see cref="TimeSpan" />, the constant format, <c>c</c>, as <see cref="TimeSpanToStringConverter" /> writes it.
     /// </summary>
     /// <remarks>
     ///     A database provider converts this text in a query only for the types of model value for which it knows that its

@@ -121,6 +121,41 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
         Assert.DoesNotContain(Fixture.ListLoggerFactory.Log, l => l.Id == CoreEventId.ProviderValueUsedInQueryWarning);
     }
 
+    // The text has no days where there are none, and starts with a minus for a negative value, so it does not sort like the value.
+    [Fact]
+    public virtual Task Where_TimeSpan_as_string_less_than_parameter()
+    {
+        var value = TimeSpan.FromHours(23);
+
+        return AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.TimeSpanAsString < value).Select(e => e.Id));
+    }
+
+    [Fact]
+    public virtual Task Where_TimeSpan_as_string_greater_than_or_equal_to_constant()
+        => AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>().Where(e => e.TimeSpanAsString >= new TimeSpan(1, 0, 0, 0)).Select(e => e.Id));
+
+    [Fact]
+    public virtual Task OrderBy_TimeSpan_as_string()
+        => AssertQueryScalar(
+            ss => ss.Set<OperationsEntity>().OrderBy(e => e.TimeSpanAsString).Select(e => e.Id), assertOrder: true);
+
+    [Fact]
+    public virtual Task Max_TimeSpan_as_string()
+        => AssertMax(async: true, ss => ss.Set<OperationsEntity>().Select(e => e.TimeSpanAsString));
+
+    [Fact]
+    public virtual async Task Where_TimeSpan_as_string_equal_to_parameter_compares_provider_values()
+    {
+        var value = TimeSpan.FromDays(1);
+
+        await AssertQueryScalar(ss => ss.Set<OperationsEntity>().Where(e => e.TimeSpanAsString == value).Select(e => e.Id));
+
+        Assert.DoesNotContain(
+            Fixture.ListLoggerFactory.Log,
+            l => l.Id == CoreEventId.ProviderValueConvertedInQuery || l.Id == CoreEventId.ProviderValueUsedInQueryWarning);
+    }
+
     [Fact]
     public virtual Task Where_conditional_of_bools_as_string()
         => AssertQueryScalar(
@@ -173,6 +208,7 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
                     b.Property(e => e.DateTimeAsTicks).HasConversion<DateTimeToTicksConverter>();
                     b.Property(e => e.DateTimeAsString).HasConversion<string>();
                     b.Property(e => e.TimeSpanAsTicks).HasConversion<TimeSpanToTicksConverter>();
+                    b.Property(e => e.TimeSpanAsString).HasConversion<string>();
                     b.Property(e => e.TimeOnlyAsTicks).HasConversion<TimeOnlyToTicksConverter>();
                     b.Property(e => e.BoolAsString).HasConversion(new BoolToStringConverter("No", "Yes"));
                     b.Property(e => e.NullableBoolAsString).HasConversion(new BoolToStringConverter("No", "Yes"));
@@ -227,6 +263,7 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
         public DateTime DateTimeAsTicks { get; set; }
         public DateTime DateTimeAsString { get; set; }
         public TimeSpan TimeSpanAsTicks { get; set; }
+        public TimeSpan TimeSpanAsString { get; set; }
         public TimeOnly TimeOnlyAsTicks { get; set; }
         public bool BoolAsString { get; set; }
         public bool OtherBoolAsString { get; set; }
@@ -263,6 +300,7 @@ public abstract class ConvertedValuesOperationsQueryRelationalTestBase<TFixture>
                 DateTimeAsTicks = new DateTime(year, id + 2, 4, 5, 6, 7 * id).AddTicks(id * 1234567),
                 DateTimeAsString = new DateTime(year, id + 2, 4, 5, 6, 7 * id),
                 TimeSpanAsTicks = new TimeSpan(id % 3, id, 30, 15).Add(TimeSpan.FromTicks(id)),
+                TimeSpanAsString = TimeSpan.FromHours(id switch { 1 => 22.5, 2 => 24, 3 => -1, 4 => -30, 5 => 240, _ => 2 }),
                 TimeOnlyAsTicks = new TimeOnly(id * 2, 30, 15).Add(TimeSpan.FromTicks(id * 7)),
                 BoolAsString = id % 2 == 0,
                 OtherBoolAsString = id < 3,

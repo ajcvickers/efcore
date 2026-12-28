@@ -11621,7 +11621,7 @@ public partial class ManyTypesEntityType
                 size: 48,
                 unicode: true,
                 dbType: System.Data.DbType.String),
-            converter: new ValueConverter<TimeSpan, string>(string (TimeSpan v, DbContext context) => v.ToString("c"), TimeSpan (string v, DbContext context) => TimeSpan.Parse(v, CultureInfo.InvariantCulture)),
+            converter: new ValueConverter<TimeSpan, string>(string (TimeSpan v, DbContext context) => v.ToString("c"), TimeSpan (string v, DbContext context) => TimeSpan.Parse(v, CultureInfo.InvariantCulture), default(ConverterMappingHints), new ProviderValueSemantics(true, false, ProviderValueFormat.InvariantText)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<TimeSpan, string>(
                 JsonStringReaderWriter.Instance,
                 new ValueConverter<TimeSpan, string>(string (TimeSpan v, DbContext context) => v.ToString("c"), TimeSpan (string v, DbContext context) => TimeSpan.Parse(v, CultureInfo.InvariantCulture))));

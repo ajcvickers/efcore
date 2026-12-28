@@ -132,6 +132,14 @@ public class ProviderValueSemanticsTest
             new TimeOnlyToStringConverter(),
             new[] { TimeOnly.MinValue, new TimeOnly(9, 0), new TimeOnly(10, 0, 0, 5), new TimeOnly(10, 0, 0, 50), TimeOnly.MaxValue }
         },
+        {
+            new TimeSpanToStringConverter(),
+            new[]
+            {
+                TimeSpan.MinValue, TimeSpan.FromHours(-1), TimeSpan.Zero, new TimeSpan(0, 23, 0, 0), new TimeSpan(1, 0, 0, 0),
+                new TimeSpan(1, 0, 0, 0, 5), new TimeSpan(10, 0, 0, 0), TimeSpan.MaxValue
+            }
+        },
         { new TimeOnlyToTicksConverter(), new[] { TimeOnly.MinValue, new TimeOnly(9, 0), new TimeOnly(10, 0, 0, 5), TimeOnly.MaxValue } },
         { new TimeSpanToTicksConverter(), TimeSpans },
         { new TimeSpanToTicksConverter().ComposeWith(new NumberToBytesConverter<long>()), TimeSpans },
@@ -464,7 +472,6 @@ public class ProviderValueSemanticsTest
     public void Nothing_is_claimed_by_a_converter_that_says_nothing()
     {
         Assert.Null(new ValueConverter<int, string>(v => v.ToString(), v => int.Parse(v)).ProviderValueSemantics);
-        Assert.Null(new TimeSpanToStringConverter().ProviderValueSemantics);
         Assert.Null(new UriToStringConverter().ProviderValueSemantics);
         Assert.Null(new StringToNumberConverter<int>().ProviderValueSemantics);
     }

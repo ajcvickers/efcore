@@ -10774,7 +10774,7 @@ public partial class ManyTypesEntityType
             providerValueComparer: DefaultValueComparer<string>.Default,
             mappingInfo: new RelationalTypeMappingInfo(
                 size: 48),
-            converter: new ValueConverter<TimeSpan, string>(string (TimeSpan v, DbContext context) => v.ToString("c"), TimeSpan (string v, DbContext context) => TimeSpan.Parse(v, CultureInfo.InvariantCulture)),
+            converter: new ValueConverter<TimeSpan, string>(string (TimeSpan v, DbContext context) => v.ToString("c"), TimeSpan (string v, DbContext context) => TimeSpan.Parse(v, CultureInfo.InvariantCulture), default(ConverterMappingHints), new ProviderValueSemantics(true, false, ProviderValueFormat.InvariantText)),
             jsonValueReaderWriter: new JsonConvertedValueReaderWriter<TimeSpan, string>(
                 JsonStringReaderWriter.Instance,
                 new ValueConverter<TimeSpan, string>(string (TimeSpan v, DbContext context) => v.ToString("c"), TimeSpan (string v, DbContext context) => TimeSpan.Parse(v, CultureInfo.InvariantCulture))));

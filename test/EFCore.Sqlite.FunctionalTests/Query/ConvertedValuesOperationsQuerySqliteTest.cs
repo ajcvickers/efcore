@@ -269,6 +269,69 @@ WHERE "o"."TimeSpanAsTicks" + "o"."TimeSpanAsTicks" > 1080000000000
 """);
     }
 
+    public override async Task Where_TimeSpan_as_string_less_than_parameter()
+    {
+        await base.Where_TimeSpan_as_string_less_than_parameter();
+
+        AssertSql(
+            """
+@value='23:00:00'
+
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE ef_ticks("o"."TimeSpanAsString") < ef_ticks(@value)
+""");
+    }
+
+    public override async Task Where_TimeSpan_as_string_greater_than_or_equal_to_constant()
+    {
+        await base.Where_TimeSpan_as_string_greater_than_or_equal_to_constant();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE ef_ticks("o"."TimeSpanAsString") >= 864000000000
+""");
+    }
+
+    public override async Task OrderBy_TimeSpan_as_string()
+    {
+        await base.OrderBy_TimeSpan_as_string();
+
+        AssertSql(
+            """
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+ORDER BY ef_ticks("o"."TimeSpanAsString")
+""");
+    }
+
+    public override async Task Max_TimeSpan_as_string()
+    {
+        await base.Max_TimeSpan_as_string();
+
+        AssertSql(
+            """
+SELECT ef_timespan(max(ef_ticks("o"."TimeSpanAsString")))
+FROM "OperationsEntity" AS "o"
+""");
+    }
+
+    public override async Task Where_TimeSpan_as_string_equal_to_parameter_compares_provider_values()
+    {
+        await base.Where_TimeSpan_as_string_equal_to_parameter_compares_provider_values();
+
+        AssertSql(
+            """
+@value='1.00:00:00' (Nullable = false) (Size = 10)
+
+SELECT "o"."Id"
+FROM "OperationsEntity" AS "o"
+WHERE "o"."TimeSpanAsString" = @value
+""");
+    }
+
     public override async Task Where_conditional_of_bools_as_string()
     {
         await base.Where_conditional_of_bools_as_string();

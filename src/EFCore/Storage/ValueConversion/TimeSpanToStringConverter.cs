@@ -38,7 +38,9 @@ public class TimeSpanToStringConverter : StringTimeSpanConverter<TimeSpan, strin
         : base(
             ToString(),
             ToTimeSpan(),
-            DefaultHints.With(mappingHints))
+            DefaultHints.With(mappingHints),
+            // The text has no days where there are none, and a negative value starts with a minus.
+            new ProviderValueSemantics(preservesEquality: true, preservesOrder: false, ProviderValueFormat.InvariantText))
     {
     }
 
