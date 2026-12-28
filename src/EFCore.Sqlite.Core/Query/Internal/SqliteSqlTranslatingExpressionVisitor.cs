@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
 using ExpressionExtensions = Microsoft.EntityFrameworkCore.Query.ExpressionExtensions;
 
 namespace Microsoft.EntityFrameworkCore.Sqlite.Query.Internal;
@@ -182,6 +183,18 @@ public class SqliteSqlTranslatingExpressionVisitor(
                     ? new CollateExpression(
                         new ClrTypeChangeExpression(providerValue, modelClrType, unconvertedTypeMapping), "EF_DECIMAL")
                     : _sqlExpressionFactory.Convert(providerValue, modelClrType, unconvertedTypeMapping);
+            }
+
+            // A cast to a number makes a zero of a list of names, and a null of a null.
+            if (format is ProviderValueFlagNamesFormat flagNames
+                && modelClrType.GetEnumUnderlyingType() != typeof(ulong))
+            {
+#pragma warning disable EF1001 // Internal EF Core API usage.
+                return CombineFlagNames(
+                    providerValue, flagNames,
+                    _sqlExpressionFactory.Convert(providerValue, modelClrType, unconvertedTypeMapping),
+                    modelClrType, unconvertedTypeMapping);
+#pragma warning restore EF1001 // Internal EF Core API usage.
             }
 
             // The text that the converter writes for a DateTime or a TimeOnly is the text that SQLite holds for one with no

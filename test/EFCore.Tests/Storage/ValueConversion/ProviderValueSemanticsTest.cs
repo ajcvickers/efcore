@@ -26,6 +26,22 @@ public class ProviderValueSemanticsTest
         Sauce = 2
     }
 
+    [Flags]
+    private enum SignedFlags : long
+    {
+        Low = 1,
+        High = 2,
+        Both = 3,
+        All = -1
+    }
+
+    [Flags]
+    private enum CaseFlags
+    {
+        Nuts = 1,
+        NUTS = 2
+    }
+
     private enum Distance : ulong
     {
         Near = 0,
@@ -300,8 +316,39 @@ public class ProviderValueSemanticsTest
     }
 
     [Fact]
-    public void Flags_enum_as_string_has_no_value_map()
-        => Assert.Null(new EnumToStringConverter<Toppings>().ProviderValueSemantics!.Format);
+    public void Flags_enum_as_string_has_the_value_of_each_name()
+    {
+        var format = Assert.IsType<ProviderValueFlagNamesFormat>(new EnumToStringConverter<Toppings>().ProviderValueSemantics!.Format);
+
+        Assert.Equal(
+            [
+                new KeyValuePair<string, object>("None", Toppings.None),
+                new KeyValuePair<string, object>("Nuts", Toppings.Nuts),
+                new KeyValuePair<string, object>("Sauce", Toppings.Sauce)
+            ],
+            format.Flags);
+        Assert.Equal(
+            "Nuts" + ProviderValueFlagNamesFormat.Separator + "Sauce",
+            new EnumToStringConverter<Toppings>().ConvertToProvider(Toppings.Nuts | Toppings.Sauce, null));
+
+        var copy = Expression.Lambda<Func<ProviderValueFormat>>(format.ConstructorExpression).Compile()();
+        Assert.Equal(format.Flags, Assert.IsType<ProviderValueFlagNamesFormat>(copy).Flags);
+    }
+
+    [Fact]
+    public void Flag_names_that_have_none_of_the_given_bits_are_left_out()
+    {
+        var format = (ProviderValueFlagNamesFormat)new EnumToStringConverter<SignedFlags>().ProviderValueSemantics!.Format!;
+
+        Assert.Equal(["Low", "Both", "All"], format.WithOnly(SignedFlags.Low).Flags.Select(f => f.Key));
+        Assert.Equal(["All"], format.WithOnly((SignedFlags)long.MinValue).Flags.Select(f => f.Key));
+        Assert.Equal(["Low", "High", "Both", "All"], format.WithOnly(SignedFlags.All).Flags.Select(f => f.Key));
+        Assert.Empty(format.WithOnly((SignedFlags)0).Flags);
+    }
+
+    [Fact]
+    public void Flags_enum_as_string_has_no_format_where_names_that_differ_by_case_have_different_values()
+        => Assert.Null(new EnumToStringConverter<CaseFlags>().ProviderValueSemantics!.Format);
 
     [Fact]
     public void Nothing_is_claimed_for_a_cast_that_can_lose_values()

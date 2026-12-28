@@ -134,6 +134,63 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         }
     }
 
+#pragma warning disable EF1001 // Internal EF Core API usage.
+    /// <summary>
+    ///     This is an internal API that supports the Entity Framework Core infrastructure and not subject to
+    ///     the same compatibility standards as public APIs. It may be changed or removed without notice in
+    ///     any release. You should only use it directly in your code with extreme caution and knowing that
+    ///     doing so can result in application failures when updating to a new Entity Framework Core release.
+    /// </summary>
+    [EntityFrameworkInternal]
+    protected virtual SqlExpression CombineFlagNames(
+        SqlExpression providerValue,
+        ProviderValueFlagNamesFormat format,
+        SqlExpression? number,
+        Type modelClrType,
+        RelationalTypeMapping unconvertedTypeMapping)
+    {
+        // CASE WHEN ', ' || x || ', ' LIKE '%, Read, %' THEN 1 ELSE 0 END | CASE WHEN ... THEN 2 ELSE 0 END | ...
+        // A name can be that of several flags, and is then stored in place of theirs, which is why the values are not added. The
+        // number is combined with them where the caller knows that it is zero for a list of names.
+        var zeroValue = Enum.ToObject(modelClrType, 0);
+        var zero = _sqlExpressionFactory.Constant(zeroValue, modelClrType, unconvertedTypeMapping);
+        var separator = _sqlExpressionFactory.Constant(ProviderValueFlagNamesFormat.Separator, providerValue.TypeMapping);
+        var names = _sqlExpressionFactory.Add(
+            _sqlExpressionFactory.Add(separator, providerValue, providerValue.TypeMapping), separator, providerValue.TypeMapping);
+
+        var result = number;
+        foreach (var (name, value) in format.Flags)
+        {
+            if (value.Equals(zeroValue))
+            {
+                continue;
+            }
+
+            // An underscore is the only character in a name that is a wildcard.
+            var hasWildcard = name.Contains('_');
+            var pattern = _sqlExpressionFactory.Constant(
+                "%"
+                + ProviderValueFlagNamesFormat.Separator
+                + (hasWildcard ? name.Replace("_", @"\_") : name)
+                + ProviderValueFlagNamesFormat.Separator
+                + "%",
+                providerValue.TypeMapping);
+            var flag = _sqlExpressionFactory.Case(
+                [
+                    new CaseWhenClause(
+                        _sqlExpressionFactory.Like(
+                            names, pattern, hasWildcard ? _sqlExpressionFactory.Constant(@"\", providerValue.TypeMapping) : null),
+                        _sqlExpressionFactory.Constant(value, modelClrType, unconvertedTypeMapping))
+                ],
+                zero);
+
+            result = result is null ? flag : _sqlExpressionFactory.Or(result, flag, unconvertedTypeMapping);
+        }
+
+        return result ?? zero;
+    }
+#pragma warning restore EF1001 // Internal EF Core API usage.
+
     /// <summary>
     ///     Translates a value as the database would hold it with no value converter into the provider value that a value
     ///     converter gives it, using the format that the converter's <see cref="ProviderValueSemantics" /> describe. This is
@@ -900,13 +957,22 @@ public partial class RelationalSqlTranslatingExpressionVisitor
     }
 
     // The value as the database would hold it with no value converter, where the provider can translate that. Nothing is logged.
-    private SqlExpression? TranslateFromProviderValue(SqlExpression expression)
+    // Where only some of the flags of an enum are asked about, the result need not be right for any other.
+    private SqlExpression? TranslateFromProviderValue(SqlExpression expression, object? flags = null)
     {
         if (expression.TypeMapping is not { ProviderValueSemantics.Format: { } format, Converter: { } converter } typeMapping
             || IsDefaultConversion(converter))
         {
             return null;
         }
+
+#pragma warning disable EF1001 // Internal EF Core API usage.
+        if (flags is not null
+            && format is ProviderValueFlagNamesFormat flagNames)
+        {
+            format = flagNames.WithOnly(flags);
+        }
+#pragma warning restore EF1001 // Internal EF Core API usage.
 
         // The same expression, seen as what is stored.
         var providerValue = new ClrTypeChangeExpression(expression, converter.ProviderClrType, FindProviderTypeMapping(typeMapping));

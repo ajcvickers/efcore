@@ -32,10 +32,18 @@ WHERE [i].[Status] LIKE @search_startswith ESCAPE N'\'
 
     public override async Task Issue_20094_flags_enum_as_string_HasFlag()
     {
-        // SQL Server has no bitwise AND of text.
-        await Assert.ThrowsAsync<SqlException>(() => base.Issue_20094_flags_enum_as_string_HasFlag());
+        await base.Issue_20094_flags_enum_as_string_HasFlag();
 
-        AssertSql();
+        AssertSql(
+            """
+SELECT [i].[Id]
+FROM [IssuesEntity] AS [i]
+WHERE ISNULL(TRY_CONVERT(int, [i].[Permissions]), CASE
+    WHEN N', ' + [i].[Permissions] + N', ' LIKE N'%, Write, %' THEN 2
+    ELSE 0
+END) & 2 = 2
+ORDER BY [i].[Id]
+""");
     }
 
     public override async Task Issue_21956_enum_as_string_cast_to_another_enum_in_projection()

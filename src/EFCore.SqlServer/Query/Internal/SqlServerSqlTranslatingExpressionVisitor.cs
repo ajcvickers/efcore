@@ -6,6 +6,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Microsoft.EntityFrameworkCore.SqlServer.Infrastructure.Internal;
 using Microsoft.EntityFrameworkCore.SqlServer.Internal;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
 using ExpressionExtensions = Microsoft.EntityFrameworkCore.Query.ExpressionExtensions;
 
 namespace Microsoft.EntityFrameworkCore.SqlServer.Query.Internal;
@@ -84,6 +85,39 @@ public class SqlServerSqlTranslatingExpressionVisitor(
                     argumentsPropagateNullability: [false, valueType != typeof(double) && valueType != typeof(float)],
                     modelClrType,
                     unconvertedTypeMapping);
+            }
+
+            // TRY_CONVERT makes a null of a list of names. There are no bitwise operators for a decimal, which is what a ulong is
+            // stored as.
+            if (format is ProviderValueFlagNamesFormat flagNames
+                && modelClrType.GetEnumUnderlyingType() != typeof(ulong))
+            {
+                // Text of a fixed length has spaces after the last name.
+                var text = convertedTypeMapping.IsFixedLength
+                    ? _sqlExpressionFactory.Function(
+                        "RTRIM", [providerValue], nullable: true, argumentsPropagateNullability: [true], typeof(string),
+                        providerValue.TypeMapping)
+                    : providerValue;
+                var number = _sqlExpressionFactory.Function(
+                    "TRY_CONVERT",
+                    [_sqlExpressionFactory.Fragment(unconvertedTypeMapping.StoreType), text],
+                    nullable: true,
+                    argumentsPropagateNullability: [false, false],
+                    modelClrType,
+                    unconvertedTypeMapping);
+
+                return _sqlExpressionFactory.Case(
+                    [
+                        new CaseWhenClause(
+                            _sqlExpressionFactory.IsNotNull(providerValue),
+                            _sqlExpressionFactory.Coalesce(
+                                number,
+#pragma warning disable EF1001 // Internal EF Core API usage.
+                                CombineFlagNames(text, flagNames, number: null, modelClrType, unconvertedTypeMapping),
+#pragma warning restore EF1001 // Internal EF Core API usage.
+                                unconvertedTypeMapping))
+                    ],
+                    elseResult: null);
             }
 
             // A time span can be longer than a day, which the time type cannot hold.

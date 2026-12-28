@@ -148,7 +148,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
         => ConvertToComputable(expression, operands: null);
 
     private SqlExpression ConvertToComputable(
-        SqlExpression expression, List<(SqlExpression Expression, bool Converted)>? operands)
+        SqlExpression expression, List<(SqlExpression Expression, bool Converted)>? operands, object? flags = null)
     {
         if (!HasDeclaredConversion(expression)
             || IsStoredAsItsNumber(expression))
@@ -156,7 +156,7 @@ public partial class RelationalSqlTranslatingExpressionVisitor
             return expression;
         }
 
-        var unconverted = TranslateFromProviderValue(expression);
+        var unconverted = TranslateFromProviderValue(expression, flags);
         if (operands is null)
         {
             LogOperand(expression, converted: unconverted is not null);
@@ -330,7 +330,14 @@ public partial class RelationalSqlTranslatingExpressionVisitor
                 && (instance.Type.UnwrapNullableType().IsEnum
                     || instance.TypeMapping?.Converter?.ProviderClrType.UnwrapNullableType() == typeof(string))))
         {
-            instance = ConvertToComputable(instance, operands);
+            // A test for flags that are known when the query is compiled needs only the names that have one of them.
+            instance = ConvertToComputable(
+                instance, operands,
+                method.DeclaringType == typeof(Enum)
+                && method.Name == nameof(Enum.HasFlag)
+                && arguments is [SqlConstantExpression { Value: Enum flags }]
+                    ? flags
+                    : null);
         }
 
         var parameters = (method.IsGenericMethod ? method.GetGenericMethodDefinition() : method).GetParameters();

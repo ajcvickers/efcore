@@ -842,15 +842,12 @@ public abstract class ConvertedValuesQueryRelationalTestBase<TFixture>(TFixture 
     }
 
     [Fact]
-    public virtual Task Where_flags_enum_as_string_CompareTo_parameter_is_not_translated()
+    public virtual Task Where_flags_enum_as_string_CompareTo_parameter()
     {
         var value = FlagsEnum.Read;
 
-        // Enum.CompareTo takes an object, which was never translated. The names of a combination of flags cannot be converted,
-        // so nothing is changed for it, where an enum with a map is compared by its values.
-        return AssertTranslationFailed(
-            () => AssertQueryScalar(
-                ss => ss.Set<ConvertedValuesEntity>().Where(e => e.FlagsEnumAsString.CompareTo(value) > 0).Select(e => e.Id)));
+        return AssertQueryScalar(
+            ss => ss.Set<ConvertedValuesEntity>().Where(e => e.FlagsEnumAsString.CompareTo(value) > 0).Select(e => e.Id));
     }
 
     [Fact]
@@ -1827,15 +1824,10 @@ public abstract class ConvertedValuesQueryRelationalTestBase<TFixture>(TFixture 
     }
 
     [Fact]
-    public virtual async Task OrderBy_flags_enum_as_string_orders_provider_values()
-    {
-        using var context = Fixture.CreateContext();
-
-        // A combination of flags is stored as a list of names, which no map covers, so the text is ordered as it is.
-        await context.Set<ConvertedValuesEntity>().OrderBy(e => e.FlagsEnumAsString).Select(e => e.Id).ToListAsync();
-
-        Assert.Single(Fixture.ListLoggerFactory.Log, l => l.Id == CoreEventId.ProviderValueUsedInQueryWarning);
-    }
+    public virtual Task OrderBy_flags_enum_as_string()
+        => AssertQueryScalar(
+            ss => ss.Set<ConvertedValuesEntity>().OrderBy(e => e.FlagsEnumAsString).ThenBy(e => e.Id).Select(e => e.Id),
+            assertOrder: true);
 
     [Fact]
     public virtual Task OrderBy_Group_ThenBy_decimal_as_string()

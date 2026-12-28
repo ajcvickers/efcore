@@ -119,14 +119,24 @@ public static class ProviderValueSemanticsFactory
     private static class EnumAsString<TEnum>
         where TEnum : struct, Enum
     {
-        // A combination of flags is stored as a list of names, which no finite map covers.
         public static readonly ProviderValueSemantics Semantics = new EnumAsStringSemantics<TEnum>(
             typeof(TEnum).IsDefined(typeof(FlagsAttribute), inherit: false)
-                ? null
+                ? CreateFlagNamesFormat()
                 // A value with no name is stored as the text of its number.
                 : new ProviderValueMapFormat(
                     Enum.GetNames<TEnum>().Select(n => new KeyValuePair<object, object>(n, Enum.Parse<TEnum>(n))),
                     otherValuesFormat: ProviderValueFormat.InvariantText));
+
+        // A combination of flags is stored as a list of names, which no finite map covers. The names are looked for in that list
+        // by the database, which can ignore their case, so names that only differ by case must have the same value.
+        private static ProviderValueFlagNamesFormat? CreateFlagNamesFormat()
+        {
+            var flags = Enum.GetNames<TEnum>().Select(n => new KeyValuePair<string, object>(n, Enum.Parse<TEnum>(n))).ToList();
+
+            return flags.GroupBy(f => f.Key, StringComparer.OrdinalIgnoreCase).All(g => g.Select(f => f.Value).Distinct().Count() == 1)
+                ? new ProviderValueFlagNamesFormat(flags)
+                : null;
+        }
     }
 
     private sealed class EnumAsStringSemantics<TEnum>(ProviderValueFormat? format)

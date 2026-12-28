@@ -1321,11 +1321,24 @@ END > @value
 """);
     }
 
-    public override async Task Where_flags_enum_as_string_CompareTo_parameter_is_not_translated()
+    public override async Task Where_flags_enum_as_string_CompareTo_parameter()
     {
-        await base.Where_flags_enum_as_string_CompareTo_parameter_is_not_translated();
+        await base.Where_flags_enum_as_string_CompareTo_parameter();
 
-        AssertSql();
+        AssertSql(
+            """
+@value='2'
+
+SELECT "c"."Id"
+FROM "ConvertedValuesEntity" AS "c"
+WHERE CAST("c"."FlagsEnumAsString" AS INTEGER) | CASE
+    WHEN ', ' || "c"."FlagsEnumAsString" || ', ' LIKE '%, Write, %' THEN 1
+    ELSE 0
+END | CASE
+    WHEN ', ' || "c"."FlagsEnumAsString" || ', ' LIKE '%, Read, %' THEN 2
+    ELSE 0
+END > @value
+""");
     }
 
     public override async Task Where_decimal_as_string_static_Compare_parameter()
@@ -2987,15 +3000,21 @@ WHERE "c"."AliasedEnumAsString" IN (@value_ge1, @value_ge2)
 """);
     }
 
-    public override async Task OrderBy_flags_enum_as_string_orders_provider_values()
+    public override async Task OrderBy_flags_enum_as_string()
     {
-        await base.OrderBy_flags_enum_as_string_orders_provider_values();
+        await base.OrderBy_flags_enum_as_string();
 
         AssertSql(
             """
 SELECT "c"."Id"
 FROM "ConvertedValuesEntity" AS "c"
-ORDER BY "c"."FlagsEnumAsString"
+ORDER BY CAST("c"."FlagsEnumAsString" AS INTEGER) | CASE
+    WHEN ', ' || "c"."FlagsEnumAsString" || ', ' LIKE '%, Write, %' THEN 1
+    ELSE 0
+END | CASE
+    WHEN ', ' || "c"."FlagsEnumAsString" || ', ' LIKE '%, Read, %' THEN 2
+    ELSE 0
+END, "c"."Id"
 """);
     }
 

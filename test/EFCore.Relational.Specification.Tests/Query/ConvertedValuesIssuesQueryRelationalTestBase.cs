@@ -24,21 +24,12 @@ public abstract class ConvertedValuesIssuesQueryRelationalTestBase<TFixture>(TFi
         return AssertQueryScalar(ss => ss.Set<IssuesEntity>().Where(e => e.Status.ToString().StartsWith(search)).Select(e => e.Id));
     }
 
-    // Not fixed, and still wrong, with a warning: a combination of flags is stored as a list of names, which the converter gives no
-    // format for, so the text is still what the bitwise AND is computed with.
     [Fact]
-    public virtual async Task Issue_20094_flags_enum_as_string_HasFlag()
-    {
-        try
-        {
-            await AssertWrongResult(
-                es => es.Where(e => e.Permissions.HasFlag(IssuePermissions.Write)).OrderBy(e => e.Id).Select(e => e.Id));
-        }
-        finally
-        {
-            AssertLogged(CoreEventId.ProviderValueUsedInQueryWarning);
-        }
-    }
+    public virtual Task Issue_20094_flags_enum_as_string_HasFlag()
+        => AssertQueryScalar(
+            ss => ss.Set<IssuesEntity>()
+                .Where(e => e.Permissions.HasFlag(IssuePermissions.Write)).OrderBy(e => e.Id).Select(e => e.Id),
+            assertOrder: true);
 
     [Fact]
     public virtual Task Issue_21956_enum_as_string_cast_to_another_enum_in_projection()

@@ -36,7 +36,10 @@ WHERE "i"."Status" LIKE @search_startswith ESCAPE '\'
             """
 SELECT "i"."Id"
 FROM "IssuesEntity" AS "i"
-WHERE "i"."Permissions" & 'Write' = 'Write'
+WHERE (CAST("i"."Permissions" AS INTEGER) | CASE
+    WHEN ', ' || "i"."Permissions" || ', ' LIKE '%, Write, %' THEN 2
+    ELSE 0
+END) & 2 = 2
 ORDER BY "i"."Id"
 """);
     }
